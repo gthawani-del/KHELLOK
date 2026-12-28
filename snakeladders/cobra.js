@@ -14,7 +14,7 @@ function snakePose(k,now){
  const pulse=(a,b,c,d)=>ease(limit((u-a)/(b-a)))*(1-ease(limit((u-c)/(d-c))))
  const lunge=strike?pulse(.28,.55,.66,1):0
  const coil=strike?pulse(0,.25,.25,.5):0
- const jaw=strike?pulse(.04,.39,.51,.65):.012+.016*alert*(1+Math.sin(phase))
+ const jaw=strike?pulse(.04,.39,.51,.65):.005+.006*alert*(1+Math.sin(phase))
  const size=.87+.11*limit(Math.hypot(A[0]-B[0],A[1]-B[1])/5)
  const victim=action==="walk"?blend3(location3(origin),location3(target),ease(u)):location3(pos)
  const home=n=>n===97?1.02:n===84?-.14:.12
@@ -27,7 +27,7 @@ function snakePose(k,now){
  const aim=blend3(pivot,[victim[0],victim[1]+.43,victim[2]+.89],lunge)
  const track=(strike||swallow?0:alert)*limit(Math.abs(victim[0]-B[0])*2)*limit(2-Math.abs(pos-head)*.5)
  const yaw=(mix((k%2?1:-1)*.61,Math.sign(victim[0]-B[0])*.82,track)+.105*Math.sin(phase*.73+.55))*(1-lunge)
- const pitch=.69+.044*Math.cos(phase*.8)-.58*lunge
+ const pitch=.79+.044*Math.cos(phase*.8)-.58*lunge
  const base=[B[0]+shift+.12,B[1]+(head>90?-.59:-.17),.55]
  const dx=base[0]-A[0],dy=base[1]-A[1],len=Math.hypot(dx,dy)||1
  function body(t){
@@ -87,16 +87,20 @@ function snakeFace(a,b,c,skin){
    const nh=Math.min(1,Math.max(0,.371*nx-.064*ny+.926*nz))
    const rim=Math.max(0,-.83*nx-.29*ny+.46*nz)
    const occ=(g*o[a+11]+e*o[b+11]+f*o[c+11])*ao
-   const diffuse=occ*(.41+.92*nl+.32*rim)
+   const diffuse=occ*(.43+1.01*nl+.28*rim)
    // GGX distribution with Smith-Schlick masking and dielectric Fresnel.
    const a2=rough*rough*rough*rough,k=(rough+1)**2/8,d=1+nh*nh*(a2-1)
    const vis=nl/((nv*(1-k)+k)*(nl*(1-k)+k))
    const F=.044
    const r4=rim*rim*rim*rim,h3=nh*nh*nh
-   const spec=occ*(Math.min(192,980*F*a2*vis/(4*Math.PI*d*d))+46*r4*r4*rim+26*h3*h3)
-   r=maps[tex]*diffuse+spec
-   gg=maps[tex+1]*diffuse*.98+spec*.96
-   bb=maps[tex+2]*diffuse*.94+spec*.94
+   // Warm sun plus a cool strip of sky reflected along the curved scales.
+   const spec=occ*(Math.min(183,935*F*a2*vis/(4*Math.PI*d*d))+38*r4*r4*rim+18*h3*h3)
+   const sky=Math.max(0,.045*nx-.16*ny+.986*nz)
+   const s2=sky*sky,s4=s2*s2,s8=s4*s4,s16=s8*s8
+   const sheen=s16*s16*occ*(1-rough)*92
+   r=maps[tex]*diffuse+spec+sheen*.77
+   gg=maps[tex+1]*diffuse*.98+spec*.94+sheen*.92
+   bb=maps[tex+2]*diffuse*.94+spec*.82+sheen
   }else{
    const spec=g*o[a+11]+e*o[b+11]+f*o[c+11]
    r=g*o[a+6]+e*o[b+6]+f*o[c+6]+spec
@@ -183,14 +187,14 @@ function cobra(p,part="full"){
    widthScale=1+(width/.52-1)*bow
    breathDepth=.011*Math.sin(phase*.88-.5)
    drift=(.082*Math.sin(t*Math.PI+phase*.64)+.08*lunge-.062*coil)*bow
-   shade=1-.47*ease(limit((t-.77)/.2))*(1-jaw*.56)
+   shade=1-.54*ease(limit((t-.76)/.21))*(1-jaw*.56)
   }
   const x=hoodRest[at]/16000*widthScale
   const d=hoodRest[at+1]/16000+breathDepth*Math.sin(f*TAU)
   // Roll the flared ribs towards the gaze. Fold the outer edges back.
-  const m=d-.084+.028*(1-t)-.51*x*sy*t
-  const xx=mix(base[0],T[0],t)+S*(x+drift)+sy*.12*t*t
-  const yy=mix(base[1],T[1],t)-m*.72+.17*bow
+  const m=d-.084+.028*(1-t)-.63*x*sy*t
+  const xx=mix(base[0],T[0],t)+S*(x+drift)+sy*.16*t*t
+  const yy=mix(base[1],T[1],t)-m*.72+.17*bow+.185*t*t*t
   const zz=mix(base[2],T[2],t)+m*.82-.105*bow
   put(xx,yy,zz,hide,f,t,shade)
  })
@@ -199,14 +203,15 @@ function cobra(p,part="full"){
   const c=Math.cos(angle),s=Math.sin(angle)
   local(x,y*c-z*s,y*s+z*c,col,U,V,value)
  }
- const open=.003+jaw*.92,upper=-open*.36,lower=open*.75
+ const open=Math.max(0,jaw-.026)*.93,upper=-open*.36,lower=open*.75
  surface(near?48:24,near?48:24,3,0,(t,f)=>{
   const at=3*(Math.round(t*48)*49+Math.round(f*48))
   joint(headRest[at]/16000,headRest[at+1]/16000,headRest[at+2]/16000,upper,hide,f,t)
  })
  surface(24,24,0,.35,(t,f)=>{
   const at=3*(Math.round(t*48)*49+Math.round(f*48))
-  joint(headRest[at]/17500,headRest[at+1]/16800,-headRest[at+2]/32000,lower,Math.sin(f*TAU)<0?[98,32,29]:belly)
+  joint(headRest[at]/17500,headRest[at+1]/16800,-headRest[at+2]/32000,lower,Math.sin(f*TAU)<0?[112,41,39]:belly,0,0,
+    Math.sin(f*TAU)<0?.41+.50*t+.17*Math.cos(4*TAU*f):.92)
  })
  function oval(x,y,z,rx,ry,rz,col,shine=.6,angle=upper){
   surface(8,14,0,shine,(t,f)=>{
@@ -217,23 +222,40 @@ function cobra(p,part="full"){
  const ink=[9,7,6]
  for(const side of [-1,1]){
   // Lateral cornea, dark round pupil and reflected catchlight.
-  const x=side*.18
-  oval(x,-.258,.078,.05,.056,.048,dark)
-  oval(x+side*.011,-.271,.09,.039,.045,.037,[201,128,46],.24)
-  oval(x+side*.021,-.283,.098,.026,.028,.026,ink,.26)
-  oval(x+side*.025,-.304,.12,.006,.007,.007,[255,247,211],-1)
+  const x=side*.182
+  oval(x,-.258,.078,.047,.052,.044,dark)
+  oval(x+side*.011,-.271,.09,.036,.041,.034,[156,90,29],.16)
+  oval(x+side*.021,-.283,.098,.027,.031,.026,ink,.10)
+  oval(x+side*.034,-.301,.117,.008,.008,.008,[255,247,211],-1)
   oval(side*.11,-.439,.054,.021,.027,.012,[48,30,19])
   oval(side*.114,-.446,.061,.011,.018,.008,ink)
   if(jaw>.11)surface(10,9,0,.45,(t,f)=>{
-   const r=.025*(1-t**1.5)
-   joint(side*(.103-.018*t)+r*Math.cos(f*TAU),-.391-.044*Math.sin(Math.PI*t)+.035*t+r*Math.sin(f*TAU),-.192*t*jaw,upper,bone)
+   const r=.019*(1-t**1.5)
+   joint(side*(.103-.018*t)+r*Math.cos(f*TAU),-.391-.044*Math.sin(Math.PI*t)+.035*t+r*Math.sin(f*TAU),-.163*t*jaw,upper,bone)
   })
  }
  // Recessed throat and flexible skin between the two jaw hinges.
  if(jaw>.08){
+  // The oral cavity is closed behind the fangs. Stretch the commissures
+  // with both hinges, keeping the shaded centre behind the inner cheeks.
+  surface(12,22,0,.09,(t,f)=>{
+   const edge=2*f-1,side=edge*edge
+   const depth=.235+.025*side-.029*Math.sin(Math.PI*t)*(1-side)
+   const fold=.07*Math.sin(21*edge+3*t)*side
+   const shade=.32+.39*side+.22*t+fold
+   joint(edge*(.178-.019*t),-depth,.012*(1-2*t),mix(upper,lower,t),[104,31,32],0,0,shade)
+  },false)
+  // Palatal ridges and moist inner jaw margin follow their respective hinges.
+  for(const side of [-1,1]){
+   surface(13,7,0,.24,(t,f)=>{
+    const w=.008+.006*Math.sin(Math.PI*t),a=TAU*f
+    joint(side*(.174-.063*t)+w*Math.cos(a),-.12-.31*t,.005+w*Math.sin(a),lower,[149,69,57])
+   })
+   oval(side*.066,-.216,-.007,.043,.152,.023,[118,49,43],.21,upper)
+  }
   oval(0,-.043,-.028,.158,.097,.076,[77,24,24],.13,0)
   for(const side of [-1,1])surface(9,8,.12,.34,(t,f)=>{
-   joint(side*(.156+.045*f),-.164*f,0,mix(upper,lower,t),[158,77,59],t*3,f*2)
+   joint(side*(.156+.045*f),-.258*f,0,mix(upper,lower,t),[123,57,48],t*3,f*2)
   },false)
  }
  const sample=(phase*1.38+.32*Math.sin(phase))%TAU

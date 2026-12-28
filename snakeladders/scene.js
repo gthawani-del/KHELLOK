@@ -42,6 +42,14 @@ function actorPose(now,u,paths){
  }
  return [a,b,[x,y,z],turnAngle,reach,transform]
 }
+// Keep painted board markers underneath the cached coils and ladders.
+function paintHazards(){
+ const radius=Rules.radius(state.config)
+ for(const [head] of state.config.snakes)for(let j=Math.max(1,head-radius);j<=Math.min(99,head+radius);j++){
+  const [px,py]=project(...location3(j))
+  g.beginPath();g.ellipse(px,py,28,24,0,0,7);g.strokeStyle=j===head?'#ffd290':'#ac2416';g.lineWidth=3;g.stroke()
+ }
+}
 function paint(now,actor=null){
  paths=state.config.snakes.map((_,i)=>snakePose(i,now))
  const loc=location3(pos),pose=actorPose(now,u,paths)
@@ -59,7 +67,6 @@ function paint(now,actor=null){
    heat.addColorStop(0,'rgba(255,68,0,'+(.37+.19*Math.sin(now*.007))+')')
    heat.addColorStop(1,'rgba(255,80,0,0)');g.fillStyle=heat;g.fillRect(px-42,py-42,84,84)
   }
-  g.beginPath();g.ellipse(px,py,28,24,0,0,7);g.strokeStyle=j===head?'#ffd290':'#ac2416';g.lineWidth=3;g.stroke()
  }
  if(action==='idle'){
   const [px,py]=project(...loc);g.beginPath();g.ellipse(px,py,24,15,0,0,7);g.lineWidth=3;g.strokeStyle='#fff2ae';g.stroke()

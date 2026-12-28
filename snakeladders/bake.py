@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter
-from scipy.spatial import cKDTree
+
 rng=np.random.default_rng(12004)
 sin,cos,pi=np.sin,np.cos,np.pi
 clip=lambda x:np.clip(x,0,1)
@@ -12,65 +12,93 @@ def form(part,u,v):
     a=2*pi*u
     c,s=cos(a),sin(a)
     if part==1:
-        w=PchipInterpolator([0,.14,.31,.54,.68,.79,.9,1],[.15,.19,.30,.475,.518,.49,.389,.168])(v)
+        w=PchipInterpolator([0,.14,.31,.54,.68,.79,.9,1],[.153,.186,.287,.475,.516,.463,.334,.158])(v)
         x=w*c
         fold=sin(pi*v)*(.13*c**4+.012*cos(49*v+6*c*c)*c*c)
-        d=s*(.12+.044*v)+.083*s*s-fold+.022*np.exp(-16*x*x)
+        d=s*(.125+.054*v)+.083*s*s-fold+.022*np.exp(-16*x*x)
         return np.stack([x,d,v],-1)
     knots=[[-.195,.119,.105],[-.09,.189,.154],[.052,.217,.172],[.16,.222,.155],[.255,.194,.144],[.344,.176,.11],[.445,.151,.094],[.505,.092,.066],[.529,.002,.002]]
     y,w,h=np.moveaxis(PchipInterpolator(np.linspace(0,1,len(knots)),knots)(v),-1,0)
     bump=lambda Y,S,D,H:np.exp(-((y-Y)/D)**2-((s-S)/H)**2)
     # Raised supraocular ridge, orbit, cheek muscle and nasal depression.
     x=c*(w+.017*bump(.23,.78,.095,.16)-.024*bump(.26,.53,.065,.22)+.012*bump(.088,.34,.095,.31))
-    z=.004+h*np.where(s>=0,s**2*.33+.67*s,.04)+.023*bump(.245,.79,.08,.18)-.014*bump(.44,.57,.03,.16)
+    z=.004+h*np.where(s>=0,s**2*.33+.67*s,.04)+.016*bump(.245,.79,.08,.18)-.014*bump(.44,.57,.03,.16)
     return np.stack([x,-y,z],-1)
+
+def scales(u,v,cols,rows):
+    """Overlapping staggered keratin plates, periodic in both directions."""
+    a=2*pi*u
+    X=u*cols+.09*sin(5*a+2*pi*v*3)
+    Y=v*rows+.24*sin(3*a+2*pi*v)+.11*sin(7*a-8*pi*v)
+    noise=rng.random((rows,cols,3))
+    relief=np.full_like(X,-10.)
+    pigment=np.zeros_like(X)
+    seam=np.zeros_like(X)
+    for j in [-1,0,1]:
+        row=np.floor(Y)+j
+        x=X-.5*(row%2)
+        col=np.rint(x)
+        seed=noise[row.astype(int)%rows,col.astype(int)%cols]
+        dx=x-col+.08*(seed[:,:,0]-.5)
+        dy=Y-row-.36+.075*(seed[:,:,1]-.5)
+        r=(dx*(1.82+.22*dy))**2+(dy*.96)**2
+        ridge=np.exp(-55*dx**2)
+        height=1-r+.1*ridge+.32*dy
+        take=height>relief
+        seam=np.where(take,height-relief,np.minimum(seam,relief-height))
+        pigment=np.where(take,seed[:,:,2],pigment)
+        relief=np.maximum(height,relief)
+    edge=clip(seam*4.7)
+    relief=.65*clip(relief)+.35*edge
+    return relief,edge,pigment
 
 def bake(part,N=256):
     y,x=np.indices((N,N))
     u,v=(x+.5)/N,(y+.5)/N
     a=u*2*pi
-    cols,rows=[(20,26),(36,24),(18,11)][part]
-    j,i=np.indices((rows+3,cols))
-    centers=np.stack([i+.5*(j%2)+rng.uniform(-.1,.1,i.shape),j-1+rng.uniform(-.085,.085,i.shape)],-1).reshape(-1,2)
-    tree=cKDTree(np.vstack([centers-[cols,0],centers,centers+[cols,0]]))
-    dist,idx=tree.query(np.stack([u*cols,v*rows+.13*sin(a*6+v*13)],-1),2)
-    index=idx[:,:,0]%len(centers)
-    tone=rng.random(len(centers))[index]
-    bevel=clip((dist[:,:,1]-dist[:,:,0])*5)
-    crown=clip(1-dist[:,:,0]**2*1.8)
-    relief=.48*bevel+.52*crown
-    value=(.68+.46*tone+.30*tone**6)*(.75+.25*bevel)
-    value*=1+.135*sin(34*v+2*cos(a*3))+.09*cos(a*7+v*61)
-    rgb=value[...,None]*[108,68,37]
-    rough=.49-.14*tone+.16*(1-bevel)
+    cols,rows=[(26,32),(44,28),(22,14)][part]
+    relief,edge,tone=scales(u,v,cols,rows)
+    # Broken copper flecks and fine grain sit inside each plate.
+    grain=gaussian_filter(rng.normal(size=u.shape),.62,mode='wrap')
+    value=(.76+.42*tone+.20*tone**5)*(.72+.28*edge)
+    value*=1+.13*sin(10*pi*v+2*cos(a*3))+.085*cos(a*7+v*20*pi)+.058*grain
+    rgb=value[...,None]*[95,60,32]
+    rough=.436-.133*tone+.17*(1-edge)+.045*grain
     if part==0:
-        rgb*=np.where(cos(25*v+sin(3*a+v*6))>.75,.58,1)[...,None]
-        rgb[sin(a)<-.35]=[195,145,82]
+        band=cos(8*pi*v+1.25*sin(3*a+v*6*pi)+tone*.75)
+        rgb*=(.82+.36*tone-.42*clip(3*(band-.58)))[...,None]
+        rgb[(tone>.94)&(band<-.3)]*=[1.36,1.52,1.65]
+        rgb[sin(a)<-.35]=[187,138,76]
     elif part==1:
         X,D,T=np.moveaxis(form(1,u,v),-1,0)
-        ratio=abs(X)/(.113+.088*sin(v*pi*.84)**1.4)
+        ratio=abs(X)/(.104+.114*sin(v*pi*.76)**1.45)
         chest=(sin(a)>0)&(ratio<1)
-        spots=(tone>.815)&(abs(X)>.2)
-        rgb*=np.where(spots,1.63,.74)[...,None]
-        ribs=21*v+.35*ratio**2
+        chain=abs(ratio-1.53-.23*sin(12*v+.7*sin(a)))
+        spots=(chain<.18)&(tone>.31)&(v>.32)&(v<.86)
+        rgb*=np.where(spots|((tone>.94)&(abs(X)>.24)),1.78,.80)[...,None]
+        ribs=22*v+.30*ratio**2+.024*sin(23*X+4*v)
         f=ribs%1
-        plate=(.88+.14*f-.39*(1-f)**7)*(1-.24*ratio**2)
-        plate*=np.where((ribs>6)&(ribs<9),.33,1)
-        rgb[chest]=plate[chest,None]*[229,178,113]
-        relief[chest]=(.9*f**.55)[chest]
-        rough[chest]=.54
+        plate=(.96+.095*f-.31*(1-f)**6)*(1-.21*ratio**2)
+        plate*=np.where((ribs>6)&(ribs<9),.29,1)
+        plate*=1+.022*grain+.035*cos(113*X)
+        rgb[chest]=plate[chest,None]*[231,174,108]
+        relief[chest]=(.68*f**.65)[chest]
+        rough[chest]=.50
     else:
-        lip=(sin(a)>=0)&(sin(a)<.45)
-        rgb[lip]=np.where((v[lip]*13%1<.14)[:,None], [85,52,31],[213,164,98])
-        rgb[(sin(a)>.45)&(sin(a)<.7)&(v<.55)]*=.43
-        rgb[sin(a)<0]=[101,35,32]
+        # Broader smooth shields on the skull, segmented ivory labials.
+        lip=(sin(a)>=0)&(sin(a)<.48)
+        line=clip(abs(((v*10+.18*sin(a))%1)-.5)*12-4.35)
+        rgb[lip]=((1-.73*line[lip])*(.95+.055*grain[lip]))[:,None]*[216,164,94]
+        rgb[(sin(a)>.47)&(sin(a)<.72)&(v<.58)]*=.38
+        rgb[sin(a)<0]=[90,31,26]
         rough[sin(a)<0]=.39
-    # Sculpt dense displacement, then bake its gradients and cavity occlusion.
-    high=gaussian_filter(relief,.56,mode='wrap')
-    dy,dx=np.gradient(high)
-    normal=np.stack([-dx,-dy,np.full_like(dx,.96)],-1)
+        relief[lip]=(.57-.3*line[lip])
+    high=gaussian_filter(relief+.021*grain,.53,mode='wrap')
+    # Central differences must wrap so the normal field also tiles.
+    dy,dx=[.5*(np.roll(high,-1,i)-np.roll(high,1,i)) for i in (0,1)]
+    normal=np.stack([-dx,-dy,np.full_like(dx,.79)],-1)
     normal/=np.linalg.norm(normal,axis=-1,keepdims=True)
-    ao=1-clip(gaussian_filter(high,2.2,mode='wrap')-high)*.94
+    ao=1-clip(gaussian_filter(high,2.2,mode='wrap')-high)*1.08
     data=np.dstack([rgb,normal[:,:,:2]*127+128,rough*255,ao*255,high*255])
     return np.clip(data,0,255).astype('u1')
 if __name__=='__main__':

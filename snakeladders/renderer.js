@@ -156,6 +156,7 @@ function beginLayer(){
   // Paint the original full-resolution shadows once underneath the cached meshes.
   g.clearRect(0,0,W,H);g.save()
   if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
+  paintHazards()
   for(const p of paths){
    if(p===livePath&&moving)continue
    castShadow(p,true)

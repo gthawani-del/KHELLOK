@@ -10,6 +10,14 @@ with sync_playwright() as p:
    if '--board' in sys.argv and close:continue
    if '--zoom' in sys.argv and not close:continue
    t=page(b,record)
+   if '--warm' in sys.argv:
+    t.evaluate("""async mode=>{
+     state=Rules.create({mode,seats:['human','human'],difficulty:'Medium'})
+     state.players[0].square=mode==='Classic'?83:82
+     refresh();fig.click();Rules.die=()=>1
+     await playTurn()
+    }""",mode)
+    assert t.evaluate("state.players[0].square===40")
    print(mode,close,record,t.evaluate('performance.now()'),flush=True)
    t.evaluate("""([mode,close])=>{
     state=Rules.create({mode,seats:['human','human'],difficulty:'Medium'})

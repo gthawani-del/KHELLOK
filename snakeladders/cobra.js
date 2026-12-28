@@ -139,7 +139,8 @@ function cobra(p,part="full"){
    const spec=Math.max(0,.371*nx-.064*ny+.926*nz)
    const light=gloss<0?1:.40+.81*key+.37*rim+.09*Math.max(0,-ny)
    o[a+6]*=light;o[a+7]*=light*.97;o[a+8]*=light*.92
-   o[a+11]=gloss<0?0:gloss*(126*spec**32+36*spec**6+67*rim**12+12*key**4)
+   const s2=spec*spec,s4=s2*s2,s8=s4*s4,s16=s8*s8,r3=rim*rim*rim,r6=r3*r3,k2=key*key
+   o[a+11]=gloss<0?0:gloss*(126*s16*s16+36*s2*s4+67*r6*r6+12*k2*k2)
    }
    if(i&&j){const l=a-stride;snakeFace(l-12,l,a,amount);snakeFace(l-12,a,a-12,amount)}
   }
@@ -173,17 +174,25 @@ function cobra(p,part="full"){
  // Folded ribs widen towards the skull. The pale ventral scutes and
  // dark ocelli follow the surface rather than being screen-space decals.
  const width=.415+.102*alert+.026*Math.sin(phase*.88-.35)+.045*jaw
+ // Shared row terms stay constant around each hood ring.
+ let widthScale,breathDepth,drift,bow,shade
  surface(near?72:36,near?80:40,2,0,(t,f)=>{
   const at=3*(Math.round(t*72)*81+Math.round(f*80))
-  const x=hoodRest[at]/16000*(1+(width/.52-1)*Math.sin(Math.PI*t))
-  const d=hoodRest[at+1]/16000+.011*Math.sin(phase*.88-.5)*Math.sin(f*TAU)
-  const drift=(.082*Math.sin(t*Math.PI+phase*.64)+.08*lunge-.062*coil)*Math.sin(t*Math.PI)
+  if(!f){
+   bow=Math.sin(Math.PI*t)
+   widthScale=1+(width/.52-1)*bow
+   breathDepth=.011*Math.sin(phase*.88-.5)
+   drift=(.082*Math.sin(t*Math.PI+phase*.64)+.08*lunge-.062*coil)*bow
+   shade=1-.47*ease(limit((t-.77)/.2))*(1-jaw*.56)
+  }
+  const x=hoodRest[at]/16000*widthScale
+  const d=hoodRest[at+1]/16000+breathDepth*Math.sin(f*TAU)
   // Roll the flared ribs towards the gaze. Fold the outer edges back.
   const m=d-.084+.028*(1-t)-.51*x*sy*t
   const xx=mix(base[0],T[0],t)+S*(x+drift)+sy*.12*t*t
-  const yy=mix(base[1],T[1],t)-m*.72+.17*Math.sin(t*Math.PI)
-  const zz=mix(base[2],T[2],t)+m*.82-.105*Math.sin(t*Math.PI)
-  put(xx,yy,zz,hide,f,t,1-.47*ease(limit((t-.77)/.2))*(1-jaw*.56))
+  const yy=mix(base[1],T[1],t)-m*.72+.17*bow
+  const zz=mix(base[2],T[2],t)+m*.82-.105*bow
+  put(xx,yy,zz,hide,f,t,shade)
  })
  // Head and jaw rotate about a shared hinge at the back of the mouth.
  function joint(x,y,z,angle,col,U,V,value){

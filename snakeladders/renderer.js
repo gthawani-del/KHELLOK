@@ -7,49 +7,73 @@ function init(d){
  model=d;split=d.bones.indexOf('CSpine 0');hood=d.bones.indexOf('CHood 29');neck=d.bones.indexOf('CHead')
  M=new Float32Array(d.bones.length*12);M.set([1,0,0,0,0,1,0,0,0,0,1,0],M.length-12)
  for(const part of d.parts){
-  const [v,f,p]=part;part.push(new Float32Array(v.length))
-  for(let i=0;i<v.length;i+=6){for(let j=0;j<3;j++)v[i+j]/=4000;v[i+3]*=12;v[i+4]*=12;v[i+5]/=255}
-  for(let i=0;i<f.length;i+=4)for(let j=0;j<3;j++)f[i+j]*=6
+  // The exported rig includes orphan vertices. Keep every indexed vertex
+  // and the exact triangle ordering, excluding only unreachable data.
+  const [raw,f]=part,indices=new Int32Array(raw.length/6).fill(-1)
+  let used=0
+  for(let i=0;i<f.length;i+=4)for(let j=0;j<3;j++){
+   const id=f[i+j]
+   if(indices[id]<0)indices[id]=6*used++
+   f[i+j]=indices[id]
+  }
+  const v=new Float64Array(used*6)
+  for(let id=0;id<indices.length;id++){
+   const i=indices[id],k=id*6
+   if(i<0)continue
+   for(let j=0;j<3;j++)v[i+j]=raw[k+j]/4000
+   v[i+3]=raw[k+3]*12;v[i+4]=raw[k+4]*12;v[i+5]=raw[k+5]/255
+  }
+  part[0]=v;part.push(new Float32Array(v.length))
+  part[1]=Uint32Array.from(f)
  }
 }
 function sample(frame,start,end){
  const u=Math.min(107.99,Math.max(0,(frame-1)/3)),i=u|0,t=u-i,a=model.poses[i],b=model.poses[i+1]
  for(let j=start*12;j<end*12;j++)M[j]=(a[j]+t*(b[j]-a[j]))*.0001
 }
-function tri(v,a,b,c,col,tex=null){
- const x=v[a],y=v[a+1],ax=v[b]-x,ay=v[b+1]-y,bx=v[c]-x,by=v[c+1]-y,D=ax*by-ay*bx
- if(Math.abs(D)<.08)return
- const l=Math.max(0,Math.ceil(Math.min(x,v[b],v[c]))),r=Math.min(W-1,Math.floor(Math.max(x,v[b],v[c]))),t=Math.max(0,Math.ceil(Math.min(y,v[b+1],v[c+1]))),h=Math.min(H-1,Math.floor(Math.max(y,v[b+1],v[c+1])))
- if(l>r||t>h)return
+function shadeFace(v,a,b,c,col){
  const u=v[b+3]-v[a+3],w=v[b+4]-v[a+4],q=v[b+5]-v[a+5],s=v[c+3]-v[a+3],m=v[c+4]-v[a+4],n=v[c+5]-v[a+5]
  const nx=w*n-q*m,ny=q*s-u*n,nz=u*m-w*s
  const norm=1/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-18)
  const lit=Math.max(0,(.55*nx-.46*ny+.69*nz)*norm)
  const l2=lit*lit,l4=l2*l2,light=.53+.65*lit+.28*l4*l4*l2
- const color=0xff000000|Math.min(255,col[0]*light)|Math.min(255,col[1]*light*.97)<<8|Math.min(255,col[2]*light*.91)<<16
- for(let j=t;j<=h;j++)for(let i=l;i<=r;i++){
-  let e=((i-x)*by-(j-y)*bx)/D,f=(ax*(j-y)-ay*(i-x))/D
-  if(e<0||f<0||e+f>1)continue
-  const k=j*W+i,z=v[a+2]+e*(v[b+2]-v[a+2])+f*(v[c+2]-v[a+2])
-  if(z<depth[k]){
-    depth[k]=z
-    if(!tex){rgba[k]=color;continue}
-    const uv=tex.coords
-    const U=uv[a]+e*(uv[b]-uv[a])+f*(uv[c]-uv[a]),V=uv[a+1]+e*(uv[b+1]-uv[a+1])+f*(uv[c+1]-uv[a+1])
-    const amp=tex.bump[((V*32)&63)*32+((U*32)&31)]
-    const brightness=light*(1+.76*(amp-1))
-    let pigment=col
-    if(tex.hood){
-     const d=Math.hypot((Math.abs(U-12)-4.65)/2.6,(V-7.6)/1.94)
-     if(d<.66)pigment=tex.black
-     else if(d<1.09||Math.abs(U-12)<2.7&&Math.abs(V-7.65)<.46)pigment=tex.gold
-    }
-    const gloss=Math.max(0,amp-1.19)*57
-    rgba[k]=0xff000000|Math.min(255,pigment[0]*brightness+gloss)|Math.min(255,pigment[1]*brightness+gloss)<<8|Math.min(255,pigment[2]*brightness+gloss)<<16
-   }
+ return 0xff000000|Math.min(255,col[0]*light)|Math.min(255,col[1]*light*.97)<<8|Math.min(255,col[2]*light*.91)<<16
+}
+// Flat materials are constant per triangle. Shade only if a sample wins depth.
+function tri(v,a,b,c,col){
+ const x=v[a],y=v[a+1],ax=v[b]-x,ay=v[b+1]-y,bx=v[c]-x,by=v[c+1]-y,D=ax*by-ay*bx
+ if(Math.abs(D)<.08)return
+ const l=Math.max(0,Math.ceil(Math.min(x,v[b],v[c]))),r=Math.min(W-1,Math.floor(Math.max(x,v[b],v[c])))
+ if(l>r)return
+ const t=Math.max(0,Math.ceil(Math.min(y,v[b+1],v[c+1]))),h=Math.min(H-1,Math.floor(Math.max(y,v[b+1],v[c+1])))
+ if(t>h)return
+ const z0=v[a+2],dz1=v[b+2]-z0,dz2=v[c+2]-z0
+ let color=0
+ // Narrow the scan span on long, thin cloth and armour triangles.
+ const clip=r-l>10&&h-t>3,ab=ay?ax/ay:0,ac=by?bx/by:0,bc=by!==ay?(bx-ax)/(by-ay):0
+ for(let j=t;j<=h;j++){
+  const dy=j-y
+  let start=l,end=r
+  if(clip){
+   let lo=r,hi=l
+   if(ay&&dy*(dy-ay)<=0){const u=x+dy*ab;lo=Math.min(lo,u);hi=Math.max(hi,u)}
+   if(by&&dy*(dy-by)<=0){const u=x+dy*ac;lo=Math.min(lo,u);hi=Math.max(hi,u)}
+   if(by!==ay&&(dy-ay)*(dy-by)<=0){const u=v[b]+(dy-ay)*bc;lo=Math.min(lo,u);hi=Math.max(hi,u)}
+   start=Math.max(l,Math.floor(lo));end=Math.min(r,Math.ceil(hi))
+  }
+  for(let i=start;i<=end;i++){
+   const e=((i-x)*by-dy*bx)/D
+   if(e<0||e>1)continue
+   const f=(ax*dy-ay*(i-x))/D
+   if(f<0||e+f>1)continue
+   const k=j*W+i,z=z0+e*dz1+f*dz2
+   if(z>=depth[k])continue
+   if(!color)color=shadeFace(v,a,b,c,col)
+   depth[k]=z;rgba[k]=color
+  }
  }
 }
-const basePixels=new Uint32Array(W*H),baseDepth=new Float32Array(W*H)
+const baseDepth=new Float32Array(W*H)
 let cachedConfig,extras,paths,rails
 function skin([v,f,p,o],indices){
  for(let k=0;k<(indices?indices.length:v.length/6);k++){
@@ -81,15 +105,15 @@ function prepare(){
   }
   mesh(o,f,p)
  }
- basePixels.set(rgba);baseDepth.set(depth);cachedConfig=c
+ cachedConfig=c
 }
 function warrior(seat,frame,offset,angle,scale,transform){
  sample(frame,0,split)
  const C=Math.cos(angle),S=Math.sin(angle),palette=characterPalette(seat)
+ const height=scale*characterScale(seat)
  for(const part of model.parts.slice(0,15).concat(extras[kit(seat)],costume(seat))){
   skin(part)
   const [v,f,p,o]=part
-  const height=scale*characterScale(seat)
   for(let i=0;i<v.length;i+=6){
    let x=o[i+3],y=o[i+4],z=o[i+5]
    if(transform)[x,y,z]=transform(x,y,z,true)
@@ -105,6 +129,7 @@ back.width=W;back.height=H
 const front=document.querySelector('canvas')
 front.before(back)
 const bg=back.getContext('2d')
+let damage=null
 let livePath,sceneKey='',left,topEdge,right,bottom
 function bounds(o,i){
  left=Math.min(left,o[i]);right=Math.max(right,o[i])
@@ -139,12 +164,21 @@ function beginLayer(){
   }
   g.restore();bg.drawImage(front,0,0)
   drawPlayers(true)
-  baseDepth.set(depth)
+  baseDepth.set(depth);damage=null
   composite(bg,0,0,W,H)
  }
  g.clearRect(0,0,W,H)
  left=W;right=0;topEdge=H;bottom=0
- depth.set(baseDepth);rgba.fill(0)
+ // Restore just the last moving rectangle. Full rebuilds reset both buffers.
+ if(!damage){depth.set(baseDepth);rgba.fill(0)}
+ else{
+  const [x,y,w,h]=damage
+  for(let row=y;row<y+h;row++){
+   const first=row*W+x
+   depth.set(baseDepth.subarray(first,first+w),first)
+   rgba.fill(0,first,first+w)
+  }
+ }
 }
 function drawPlayers(waiting,frame,offset,angle,transform){
  for(let i=0;i<state.players.length;i++){
@@ -161,13 +195,100 @@ function drawPlayers(waiting,frame,offset,angle,transform){
   }
  }
 }
-function render(now,frame,snake,offset,angle,reach,transform){
+function render(now,frame,snake,offset,angle,reach,transform,actor){
  if(livePath){
   if(action==='roam')cobra(livePath)
   else cobra(livePath,'head')
  }
- drawPlayers(false,frame,offset,angle,transform)
+ if(actor)mergeActor(actor)
+ else drawPlayers(false,frame,offset,angle,transform)
  const x=Math.max(0,Math.floor(left)),y=Math.max(0,Math.floor(topEdge))
- composite(g,x,y,Math.min(W,Math.ceil(right)+1)-x,Math.min(H,Math.ceil(bottom)+1)-y)
+ const w=Math.min(W,Math.ceil(right)+1)-x,h=Math.min(H,Math.ceil(bottom)+1)-y
+ damage=w>0&&h>0?[x,y,w,h]:null
+ composite(g,x,y,w,h)
  rendered++
+}
+// The worker rasterises the same skinned mesh into a private z-buffer.
+// Only the occupied rectangle crosses the thread boundary, using transfers.
+let actorThread,actorKey,reply,parallelReady=false
+function stopActor(){
+ actorThread?.terminate()
+ actorThread=null;actorKey=null;parallelReady=false
+ if(reply){reply(null);reply=null}
+}
+function actorKernel(){
+ let parts,palette,height,old
+ self.onmessage=({data})=>{
+  if(data.parts){
+   parts=data.parts;palette=data.palette;height=data.height
+   model={camera:data.camera}
+   self.postMessage('ready')
+   return
+  }
+  if(old){
+   const [x,y,w,h]=old
+   for(let j=y;j<y+h;j++)depth.fill(Infinity,j*W+x,j*W+x+w)
+  }
+  left=W;right=0;topEdge=H;bottom=0
+  M=data.pose;focusX=data.fx;focusY=data.fy
+  const C=Math.cos(data.angle),S=Math.sin(data.angle),offset=data.offset
+  for(const part of parts){
+   skin(part)
+   const [v,f,p,o]=part
+   for(let i=0;i<v.length;i+=6){
+    const x=o[i+3],y=o[i+4],z=o[i+5]
+    vertex(o,i,C*x-S*y+offset[0],S*x+C*y+offset[1],height*z+offset[2])
+    bounds(o,i)
+   }
+   mesh(o,f,p.length===19?palette:p)
+  }
+  const x=Math.max(0,Math.floor(left)),y=Math.max(0,Math.floor(topEdge))
+  const w=Math.max(0,Math.min(W,Math.ceil(right)+1)-x),h=Math.max(0,Math.min(H,Math.ceil(bottom)+1)-y)
+  old=[x,y,w,h]
+  const z=new Float32Array(w*h),pixel=new Uint32Array(w*h)
+  for(let j=0;j<h;j++){
+   const start=(y+j)*W+x
+   z.set(depth.subarray(start,start+w),j*w)
+   pixel.set(rgba.subarray(start,start+w),j*w)
+  }
+  self.postMessage({x,y,w,h,z,pixel},[z.buffer,pixel.buffer])
+ }
+}
+function prepareActor(){
+ const seat=state.active
+ if(!zoom||!window.Worker||actorKey===state)return
+ try{
+  if(!actorThread){
+   const source=[
+    'const W=1080,H=960,zoom=true,depth=new Float32Array(W*H).fill(Infinity),rgba=new Uint32Array(W*H);let M,focusX,focusY,model,left,right,topEdge,bottom;',
+    skin,vertex,mesh,tri,shadeFace,bounds,'('+actorKernel.toString()+')()'
+   ].join('\n')
+   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
+   try{actorThread=new Worker(url)}finally{URL.revokeObjectURL(url)}
+   actorThread.onerror=stopActor
+   actorThread.onmessage=({data})=>{
+    if(data==='ready'){parallelReady=true;return}
+    if(reply){reply(data);reply=null}
+   }
+  }
+  parallelReady=false;actorKey=state
+  const parts=model.parts.slice(0,15).concat(extras[kit(seat)],costume(seat))
+  actorThread.postMessage({parts,camera:model.camera,palette:characterPalette(seat),height:characterScale(seat)})
+ }catch{stopActor()}
+}
+function actorJob(frame,offset,angle){
+ sample(frame,0,split)
+ return new Promise(done=>{
+  reply=done
+  try{actorThread.postMessage({pose:M,fx:focusX,fy:focusY,offset,angle})}
+  catch{stopActor()}
+ })
+}
+function mergeActor({x,y,w,h,z,pixel}){
+ left=Math.min(left,x);topEdge=Math.min(topEdge,y)
+ right=Math.max(right,x+w-1);bottom=Math.max(bottom,y+h-1)
+ for(let j=0;j<h;j++){
+  let k=(j+y)*W+x,i=j*w
+  for(let n=0;n<w;n++,i++,k++)if(z[i]<depth[k])rgba[k]=pixel[i]
+ }
 }

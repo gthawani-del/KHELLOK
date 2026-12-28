@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12E
+# Kingdom of the Cobras · Phase 12F
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -39,7 +39,7 @@ With rerolls off, no decisions affect fair dice. No bonus rolls or weighted dice
   Do not accept client-selected dice or winners. No backend credentials belong here.
 - renderer.js skins the reduced player mesh from rig.gz and rasterizes triangles
   with a software depth buffer. The static environment is a pre-rendered image.
-  Tap the board between turns to zoom. Rolling restores the whole board.
+  Tap the board between turns to zoom. Roll while zoomed to see nearby bites at 3×. The camera returns to the board for the slide, ladders or longer rolls.
 - cobra.js sweeps a tapered section along a raised curve in board space.
   The head uses a cubic skull profile and separate jaw hinges. Curved throat
   plates, a dark collar and flank scales share the deforming hood.
@@ -49,7 +49,7 @@ With rerolls off, no decisions affect fair dice. No bonus rolls or weighted dice
   internal action name "swallow" is retained for existing replay hooks.
   A bite is triggered only by the turn resolver.
 
-## Phase 12E rendering and checks
+## Phase 12F rendering and checks
 
 The back canvas stores ladders, waiting players, planted bodies, shadows and
 inactive cobras. Their depth buffer participates in each active frame. The
@@ -58,10 +58,20 @@ Adventure relocation animates its entire snake. The foreground updates the
 pixel bounds of the live mesh with the original 1080 by 960 projection.
 The clock targets roughly 30 updates per second on a 60 Hz display.
 
-Run python strike_test.py for the visibility regression and python fps.py
+At 3×, a local Web Worker uses the same warrior skinning and depth routines
+as the main thread. It computes up to six poses ahead for the current
+move. The main thread renders the cobra and tests the returned pixels
+against its depth buffer. Missed deadlines or unavailable workers use the
+serial renderer. There is no network service or video playback. Hosts with
+a strict CSP can allow blob workers to use the parallel path.
+
+Run python pixel_test.py to compare worker and serial pixels at four strike
+poses, python lens_test.py for zoom transitions, python strike_test.py for
+the visibility regression and python fps.py
 for controlled Classic (83 to 84) and Adventure Medium (82 to 83) turns.
 Use --record for Playwright capture, --board or --zoom to select a lens.
-Inspection zoom is held by the test harness only. Reported motion FPS is
+The test clicks Roll and checks which camera was active during each phase.
+Close-up FPS covers walking and striking. Reported motion FPS is
 the number of completed frame intervals divided by elapsed time across
 walk, strike and slide. Each phase prints frames, FPS, average paint ms
 and longest gap ms. Browser video encoding has its own frame cadence.

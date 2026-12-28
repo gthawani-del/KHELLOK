@@ -36,7 +36,6 @@ function refresh(){
 async function playTurn(replace=false){
  if(busy||dialog.open)return
  if(state.winner!==null)return newMatch(Rules.initialConfig(state))
- if(zoom)fig.click()
  busy=true;controls()
  const actor=state.active,skill=state.config.seats[actor],name=names[actor]
  let d=pending??Rules.die(),discard=null
@@ -50,14 +49,23 @@ async function playTurn(replace=false){
  }
  pending=null
  const result=Rules.turn(state,d,Math.random,discard)
+ // Zoom is opt-in. Longer rolls and ladders need the full board.
+ if(zoom&&(!result.snake||result.ladder||d>2||Math.abs(result.snake[0]-pos)>2)){
+  setZoom(false)
+  paint(performance.now())
+ }
  await save(result.state)
  $('die').textContent=discard?discard+'→'+d:d
  message.textContent=name+' rolled '+d+(result.over?' · Exact roll required.':' · Heading to '+result.landed+'.')
  const pace=speed()
- await wait(Math.max(100,350/pace))
+ const rollPause=Math.max(100,350/pace)
+ const preload=zoom&&result.snake&&!result.over
+ if(!preload)await wait(rollPause)
  if(result.over)await wait(Math.max(280,700/pace))
  while(pos<result.landed){
-  origin=pos;target=pos+1;await animate('walk',Math.max(78,420/pace));pos++;hud()
+  origin=pos;target=pos+1
+  await animate('walk',Math.max(78,420/pace),preload&&pos===state.players[actor].square?rollPause:0)
+  pos++;hud()
  }
  let note=result.over?'stayed on '+pos:'reached '+pos
  if(result.ladder){
@@ -71,6 +79,7 @@ async function playTurn(replace=false){
   message.textContent=name+' bitten on '+pos+' · Hold on!'
   await animate('strike',Math.max(780,1900/pace))
   message.textContent='The cobra releases '+name+' onto its back · Sliding to '+result.end+'.'
+  if(zoom)setZoom(false)
   await animate('swallow',Math.max(1060,2600/pace))
   note='bitten on '+pos+' → '+result.end
  }

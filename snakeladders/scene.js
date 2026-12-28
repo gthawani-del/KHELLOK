@@ -14,7 +14,7 @@ function project(x,y,z=0){
  const p=model.camera,d=p[13]*y+p[14]*z+p[15]
  return [540+540*p[0]*x/d,540-540*(p[5]*y+p[6]*z+p[7])/d]
 }
-function paint(now){
+function actorPose(now,u,paths){
  let transform=null;const loc=location3(pos),idle=144+19*Math.sin(now*.0018)
  let a=169,b=idle,x=loc[0]+1.6,y=loc[1]-3.32,z=loc[2]+.009*Math.sin(now*.004),turnAngle=0,reach=0
  if(pos===83&&(action==='idle'||action==='roam')){a=124;x=y=z=0}
@@ -29,7 +29,6 @@ function paint(now){
  }else if(action==='climb'){
   transform=rails[state.config.ladders.indexOf(route)];a=1+118*u;x=y=z=0;b=105+u*40
  }
- paths=state.config.snakes.map((_,i)=>snakePose(i,now))
  if(action==='strike'||action==='swallow'){
   const slide=action==='swallow',path=paths[state.config.snakes.indexOf(route)]
   const catchUp=slide?1:ease(limit((u-.48)/.52))
@@ -41,6 +40,11 @@ function paint(now){
   y=mix(loc[1],sy-.085*(1-travel),catchUp)-3.32
   z=mix(loc[2],lift,catchUp)+.13*Math.sin(Math.PI*catchUp)
  }
+ return [a,b,[x,y,z],turnAngle,reach,transform]
+}
+function paint(now,actor=null){
+ paths=state.config.snakes.map((_,i)=>snakePose(i,now))
+ const loc=location3(pos),pose=actorPose(now,u,paths)
  beginLayer()
  g.save();if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
  if(livePath){
@@ -61,29 +65,83 @@ function paint(now){
   const [px,py]=project(...loc);g.beginPath();g.ellipse(px,py,24,15,0,0,7);g.lineWidth=3;g.strokeStyle='#fff2ae';g.stroke()
  }
  g.restore()
- render(now,a,b,[x,y,z],turnAngle,reach,transform)
+ render(now,...pose,actor)
 }
+let idleActor
 function loop(t){
- if(!busy&&t-last>=32){paint(t);last=t}
+ if(!busy&&t-last>=32){
+  const idle=zoom&&parallelReady&&actorKey===state&&!state.players.some((p,i)=>i!==state.active&&p.square===pos)
+  const ready=idle&&idleActor?.match===state&&idleActor.fx===focusX&&idleActor.fy===focusY&&(pos===83||Math.abs(t-idleActor.time)<34)
+  const prior=ready?idleActor.actor:null
+  if(!prior||pos!==83)idleActor=null
+  if(idle&&!reply&&!idleActor){
+   const time=t+1000/30,match=state,fx=focusX,fy=focusY
+   const [frame,,offset,angle]=actorPose(time,0,paths)
+   actorJob(frame,offset,angle).then(actor=>{idleActor={match,fx,fy,time,actor}})
+  }
+  paint(t,prior);last=t
+ }
  requestAnimationFrame(loop)
 }
-fig.onclick=()=>{
- if(busy)return;zoom=!zoom;fig.classList.toggle('zoom',zoom)
- const [px,py]=project(...location3(pos))
+// Frame the pawn and the nearby head together on inspection.
+function lensCenter(){
+ const loc=location3(pos),n=state.config.snakes.reduce((best,[h])=>
+  Math.abs(h-pos)<Math.abs(best-pos)?h:best,Infinity)
+ if(Math.abs(n-pos)>2)return loc
+ const other=location3(n)
+ if(Math.abs(other[0]-loc[0])>2.2)return loc
+ return blend3(loc,other,.55)
+}
+function setZoom(enabled){
+ zoom=enabled;fig.classList.toggle('zoom',zoom)
+ const [px,py]=project(...lensCenter())
  const anchor=[limit((px-180)/720)*100,limit((py-160)/640)*100].map(n=>n+'%').join(' ')
  fig.style.backgroundSize=zoom?'300% auto':'cover';fig.style.backgroundPosition=zoom?anchor:'center'
- focusX=limit((px-180)/720)*W;focusY=limit((py-160)/640)*H;cachedConfig=null;paint(performance.now())
+ focusX=limit((px-180)/720)*W;focusY=limit((py-160)/640)*H;cachedConfig=null
 }
-function animate(name,duration){
+fig.onclick=()=>{
+ if(busy)return
+ setZoom(!zoom)
+ paint(performance.now())
+ prepareActor()
+}
+// Sample the same timeline on both threads. Keep at most six upcoming
+// warrior poses in memory. A late job cannot stall the foreground.
+function animate(name,duration,lead=0){
  action=name
  return new Promise(resolve=>{
-  const start=performance.now()
-  function tick(now){
-   if(now-last<32&&now-start<duration){requestAnimationFrame(tick);return}
-   last=now
-   u=limit((now-start)/duration);paint(now)
-   if(u<1)requestAnimationFrame(tick);else resolve()
+  const start=performance.now()+lead
+  const parallel=zoom&&parallelReady&&actorKey===state&&(name==='walk'||name==='strike')
+  const bodyPaths=parallel?state.config.snakes.map((_,i)=>snakePose(i,start)):null
+  const steps=Math.ceil(duration*.03),poses=new Map()
+  let shown=-1,pendingStep=0,closed=false
+  function queue(){
+   if(!parallel||!parallelReady||closed||reply)return
+   pendingStep=Math.max(pendingStep,shown+1)
+   if(pendingStep>steps||pendingStep>shown+6)return
+   const index=pendingStep++,fraction=index/steps
+   const [frame,,offset,angle]=actorPose(start,fraction,bodyPaths)
+   actorJob(frame,offset,angle).then(data=>{
+    if(!closed&&data&&index>shown)poses.set(index,data)
+    queue()
+   })
   }
+  function tick(now){
+   if(now<start){requestAnimationFrame(tick);return}
+   const elapsed=limit((now-start)/duration)
+   const index=Math.min(steps,Math.floor(elapsed*steps+.04))
+   if(index<=shown){requestAnimationFrame(tick);return}
+   last=now;shown=index
+   const actor=poses.get(index)
+   for(const key of poses.keys())if(key<=shown)poses.delete(key)
+   queue()
+   u=index/steps
+   paint(now,actor)
+   if(index<steps)requestAnimationFrame(tick)
+   else{closed=true;resolve()}
+  }
+  queue()
+  if(lead)setTimeout(queue,Math.min(lead/2,65))
   requestAnimationFrame(tick)
  })
 }

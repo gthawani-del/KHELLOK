@@ -16,20 +16,27 @@ with sync_playwright() as p:
     state.players[0].square=mode==='Classic'?83:82;refresh()
     if(close){
      fig.click()
-     focusX=limit((project(...location3(84))[0]-180)/720)*W
-     fig.style.backgroundPosition=(100*focusX/W)+'% 0%';cachedConfig=null
+
     }
     Rules.die=()=>1
     $('msg').textContent='Controlled roll of 1 · '+(mode==='Classic'?'Safe on 83':'Bite range ±1')
     const draw=paint
-    window.framesLog=[]
-    paint=function(now){let t=performance.now();draw(now);framesLog.push([action,performance.now(),performance.now()-t])}
+    window.jobs=0;window.framesLog=[]
+    paint=function(...args){let t=performance.now();draw(...args);if(args[1])jobs++;framesLog.push([action,performance.now(),performance.now()-t,zoom])}
     paint(performance.now())
    }""",[mode,close])
    t.wait_for_timeout(2000 if record else 800)
-   t.evaluate("""async()=>{const click=fig.click;if(zoom)fig.click=()=>{};await playTurn();fig.click=click}""")
+   t.click('#roll')
+   t.wait_for_function('!busy&&state.revision===1')
    assert t.evaluate('state.players[0].square===40')
+   print("worker frames",t.evaluate("jobs"),flush=True)
    data=t.evaluate("framesLog")
+   strike=[r for r in data if r[0]=='strike']
+   assert len(strike)>1 and all(r[3]==close for r in strike)
+   assert all(not r[3] for r in data if r[0]=='swallow')
+   if close:
+    near=[r for r in data if r[0] in ('walk','strike')]
+    print('close-up',round(1000*(len(near)-1)/(near[-1][1]-near[0][1]),2),flush=True)
    active=[r for r in data if r[0] in ['walk','strike','swallow']]
    print('motion',round(1000*(len(active)-1)/(active[-1][1]-active[0][1]),2),flush=True)
    for phase in ['idle','walk','strike','swallow']:

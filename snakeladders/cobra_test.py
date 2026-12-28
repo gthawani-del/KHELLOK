@@ -44,7 +44,7 @@ def encounter(browser, close):
     assert t.evaluate("state.players[0].square===40&&state.last.from===83&&state.last.die===1")
     t.wait_for_timeout(1650)
     t.close()
-    t.video.save_as('CloseB.webm' if close else 'BoardB.webm')
+    t.video.save_as('CloseC.webm' if close else 'BoardC.webm')
 
 with sync_playwright() as p:
     browser=launch(p)

@@ -27,7 +27,7 @@ function snakePose(k,now){
  const aim=blend3(pivot,[victim[0],victim[1]+.43,victim[2]+.89],lunge)
  const track=(strike||swallow?0:alert)*limit(Math.abs(victim[0]-B[0])*2)*limit(2-Math.abs(pos-head)*.5)
  const yaw=(mix((k%2?1:-1)*.61,Math.sign(victim[0]-B[0])*.82,track)+.105*Math.sin(phase*.73+.55))*(1-lunge)
- const pitch=.84+.044*Math.cos(phase*.8)-.58*lunge
+ const pitch=.69+.044*Math.cos(phase*.8)-.58*lunge
  const wave=swallow?1-ease(u):2
  const base=[B[0]+shift+.12,B[1]+(head>90?-.59:-.17),.51+.055*alert]
  const dx=base[0]-A[0],dy=base[1]-A[1],len=Math.hypot(dx,dy)||1
@@ -83,18 +83,37 @@ function snakeFace(a,b,c,skin){
   const z=g*o[a+2]+e*o[b+2]+f*o[c+2],at=j*W+i
   if(z>=depth[at])continue
   depth[at]=z
-  const U=g*o[a+9]+e*o[b+9]+f*o[c+9],V=g*o[a+10]+e*o[b+10]+f*o[c+10]
+  let U=g*o[a+9]+e*o[b+9]+f*o[c+9],V=g*o[a+10]+e*o[b+10]+f*o[c+10]
+  // Negative material IDs carry throat coordinates in scute units.
+  if(skin<0 && Math.abs(U)<1 && o[a+9]*o[b+9]>-2 && o[a+9]*o[c+9]>-2){
+   const h=V-Math.floor(V),edge=U*U
+   const groove=1-.48*(1-h)**6+.17*h**3
+   const band=V>6.2&&V<8.65?.36:1
+   const value=groove*band*(1-.27*edge)
+   const shine=(g*o[a+11]+e*o[b+11]+f*o[c+11])*h*.34
+   const l=(g*o[a+6]+e*o[b+6]+f*o[c+6])*value+shine
+   rgba[at]=0xff000000|Math.min(255,l)|Math.min(255,l*.79)<<8|Math.min(255,l*.53)<<16
+   continue
+  }
+  if(skin<0){
+   U*=4.8
+   V*=1.15
+  }
+  const amount=Math.abs(skin)
   const q=tiles[((Math.floor(V*128)&255)<<7)+(Math.floor(U*128)&127)]
   const row=Math.floor(V+.5),col=Math.floor(U+.5+.5*(row&1))
   const seed=pigment[(row*71+col)&8191],fleck=seed**4
-  const relief=skin*(q-1),tone=skin*(.34*seed+.41*fleck-.29)
-  const light=Math.max(.08,(1+relief)*(1+tone))
+  const relief=amount*(q-1),tone=amount*(.34*seed+.41*fleck-.29)
+  const flecked=skin<0&&seed>.83
+  const light=Math.max(.08,(1+relief)*(1+tone))*(flecked?2.09:1)
   const glint=(g*o[a+11]+e*o[b+11]+f*o[c+11])
-  const reflection=glint*Math.max(.06,1+4.4*relief)*(1+skin*(1.48*seed-.78))
+  const reflection=glint*Math.max(.06,1+4.4*relief)*(1+amount*(1.48*seed-.78))
   const spark=reflection/(1+reflection/215)
-  const r=(g*o[a+6]+e*o[b+6]+f*o[c+6])*light+spark
-  const gg=(g*o[a+7]+e*o[b+7]+f*o[c+7])*light+spark*.99
-  const bb=(g*o[a+8]+e*o[b+8]+f*o[c+8])*light+spark*1.04
+  // Hood vertices store throat brightness in red and flank shading in green.
+  const green=(g*o[a+7]+e*o[b+7]+f*o[c+7])*light
+  const r=(skin<0?green*1.58:(g*o[a+6]+e*o[b+6]+f*o[c+6])*light)+spark
+  const gg=green+spark*.99
+  const bb=(skin<0?green*.55:(g*o[a+8]+e*o[b+8]+f*o[c+8])*light)+spark*1.04
   rgba[at]=0xff000000|Math.min(255,r)|Math.min(255,gg)<<8|Math.min(255,bb)<<16
  }
 }
@@ -122,7 +141,7 @@ function cobra(p){
    nx*=inv;ny*=inv;nz*=inv
    const key=Math.max(0,.65*nx+.28*ny+.706*nz),rim=Math.max(0,-.83*nx-.29*ny+.46*nz)
    const spec=Math.max(0,.371*nx-.064*ny+.926*nz)
-   const light=gloss<0?1:.45+.79*key+.34*rim+.09*Math.max(0,-ny)
+   const light=gloss<0?1:.40+.81*key+.37*rim+.09*Math.max(0,-ny)
    o[a+6]*=light;o[a+7]*=light*.97;o[a+8]*=light*.92
    o[a+11]=gloss<0?0:gloss*(126*spec**32+36*spec**6+67*rim**12+12*key**4)
    if(i&&j){const l=a-stride;snakeFace(l-12,l,a,amount);snakeFace(l-12,a,a-12,amount)}
@@ -152,54 +171,56 @@ function cobra(p){
  })
  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw)
  function local(x,y,z,...attr){
+  x*=1.09;y*=1.09;z*=1.12
   const b=x*sy+y*cy
   put(T[0]+S*(x*cy-y*sy),T[1]+S*(b*cp+z*sp),T[2]+S*(z*cp-b*sp),...attr)
  }
  // Folded ribs widen towards the skull. The pale ventral scutes and
  // dark ocelli follow the surface rather than being screen-space decals.
- const width=.49+.114*alert+.026*Math.sin(phase*.88-.35)+.045*jaw
- surface(near?76:38,near?64:36,.43,.33,(t,f)=>{
+ const width=.415+.102*alert+.026*Math.sin(phase*.88-.35)+.045*jaw
+ surface(near?84:44,near?72:40,-.74,.48,(t,f)=>{
   const th=f*TAU,side=Math.cos(th),front=Math.sin(th)
-  const w=.135+(width-.135)*Math.sin(Math.PI*t**1.58)**.83+.038*t
+  const w=.135+(width-.135)*Math.sin(Math.PI*t**1.36)**.70+.049*t
   const x=side*w,d=front*(.102+.052*t+.012*Math.sin(phase*.88-.5))+.072*(1-side*side)
   const drift=(.082*Math.sin(t*Math.PI+phase*.64)+.08*lunge-.062*coil)*Math.sin(t*Math.PI)
-  const m=d-.1+.028*(1-t)
-  const xx=mix(base[0],T[0],t)+S*(x+drift)+sy*.08*t
+  // Roll the flared ribs towards the gaze. Fold the outer edges back.
+  const m=d-.084+.028*(1-t)-.51*x*sy*t-.062*side**4*Math.sin(Math.PI*t)
+  const xx=mix(base[0],T[0],t)+S*(x+drift)+sy*.12*t*t
   const yy=mix(base[1],T[1],t)-m*.72+.17*Math.sin(t*Math.PI)
   const zz=mix(base[2],T[2],t)+m*.82-.105*Math.sin(t*Math.PI)
-  const ventral=front>0&&Math.abs(x)<.118+.069*t
-  const spot=Math.hypot((Math.abs(x)/width-.62)*4.4,(t-.66)*6.2)
-  let col=hide,v=.87+.09*Math.cos(44*t+th*3)
-  if(ventral){
-   col=belly
-   const rib=TAU*(t*15+.25*Math.abs(x)*5)
-   v=(.96-.32*Math.max(0,Math.cos(rib))**5+.08*Math.sin(rib))*(1-.33*ease(limit((t-.72)/.23)))
-   if(t>.29&&t<.36)v*=.63
-  }else if(spot<.72){col=dark;v=.62}
-  else if(spot<.96||Math.abs(side)>.975){col=belly;v=.89}
-  else if(spot<1.19){col=dark}
-  put(xx,yy,zz,col,f*32,t*23,v)
+  const span=.117+.105*Math.sin(t*Math.PI*.78)**1.6
+  const occlusion=1-.49*ease(limit((t-.77)/.2))*(1-jaw*.56)
+  const v=.96+.085*Math.cos(48*t+th*3)
+  const across=front>=0?x/span:Math.sign(side||1)*(w/span-front*1.3)
+  put(xx,yy,zz,[198,50*v,27],across,21*t+.32*(x/span)**2,occlusion)
  })
  // Head and jaw rotate about a shared hinge at the back of the mouth.
  function joint(x,y,z,angle,...attr){
   const c=Math.cos(angle),s=Math.sin(angle)
   local(x,y*c-z*s,y*s+z*c,...attr)
  }
- const open=.012+jaw*.94,upper=-open*.36,lower=open*.75
+ const open=.003+jaw*.92,upper=-open*.36,lower=open*.75
  const profile=[[-.19,.107,.096],[-.08,.177,.149],[.05,.229,.176],[.19,.225,.164],[.29,.196,.126],[.405,.159,.099],[.482,.116,.071],[.51,.055,.036],[.517,.001,.001]]
  function skull(t){
   const i=Math.min(profile.length-2,Math.floor(t*(profile.length-1)))
-  return blend3(profile[i],profile[i+1],t*(profile.length-1)-i)
+  const u=t*(profile.length-1)-i
+  return profile[i].map((v,j)=>{
+   const next=profile[i+1][j],a=(next-profile[Math.max(i-1,0)][j])*.5
+   const b=(profile[Math.min(i+2,profile.length-1)][j]-v)*.5
+   return mix(v,next,ease(u))+u*(1-u)*(a*(1-u)-b*u)
+  })
  }
  for(const jawbone of [false,true]){
   const angle=jawbone?lower:upper,sign=jawbone?-1:1
-  surface(32,near?40:24,.48,.53,(t,f)=>{
+  surface(near?48:32,near?40:24,.53,.42,(t,f)=>{
    const [y,w,h]=skull(t),a=f*TAU,q=Math.sin(a),x=w*Math.cos(a)*(jawbone?.913:1)
    const underside=q<0,z=sign*(.003+h*(underside?.05:q*(jawbone?.50:1)))
-   const lip=q>=0&&q<.36
-   let col=underside?[126,48,46]:jawbone?belly:lip?bone:hide
-   const seam=lip&&Math.cos(72*y)>.78
-   joint(x,-y*(jawbone?.95:1),z,angle,col,x*16,y*14,(seam?.53:1)*(.91+.1*Math.sin(40*x+12*y)))
+   const lip=q>=0&&q<.45
+   let col=underside?[106,38,36]:jawbone?belly:lip?bone:hide
+   const seam=lip&&Math.cos(72*y+q*1.2)>.82
+   const stripe=!lip&&!jawbone&&q<.67&&y<.27
+   if(stripe)col=dark
+   joint(x,-y*(jawbone?.95:1),z,angle,col,x*19,y*16,(seam?.38:lip?.84:.92)*(.91+.1*Math.sin(40*x+12*y)))
   })
  }
  function oval(x,y,z,rx,ry,rz,col,shine=.6,angle=upper){
@@ -211,11 +232,11 @@ function cobra(p){
  const ink=[9,7,6]
  for(const side of [-1,1]){
   // Lateral cornea, dark round pupil and reflected catchlight.
-  const x=side*.183
-  oval(x,-.258,.083,.054,.063,.049,dark)
-  oval(x+side*.011,-.271,.096,.042,.049,.039,[174,94,26],.58)
-  oval(x+side*.021,-.283,.105,.032,.034,.032,ink,.84)
-  oval(x+side*.025,-.304,.128,.008,.009,.009,[255,247,211],-1)
+  const x=side*.18
+  oval(x,-.258,.078,.05,.056,.048,dark)
+  oval(x+side*.011,-.271,.09,.039,.045,.037,[201,128,46],.24)
+  oval(x+side*.021,-.283,.098,.026,.028,.026,ink,.26)
+  oval(x+side*.025,-.304,.12,.006,.007,.007,[255,247,211],-1)
   oval(side*.11,-.439,.054,.021,.027,.012,[48,30,19])
   oval(side*.114,-.446,.061,.011,.018,.008,ink)
   if(jaw>.11)surface(10,9,0,.45,(t,f)=>{
@@ -244,7 +265,7 @@ function castShadow(p){
  g.lineCap='round';g.lineJoin='round'
  // Filled tapered ribbons avoid overlapping stamps at the bends.
  const points=Array.from({length:61},(_,i)=>p.body(i/60))
- for(const [offset,width,alpha] of [[1,1.48,.13],[1,1.09,.23],[.16,1.08,.29]]){
+ for(const [offset,width,alpha] of [[1,1.64,.045],[1,1.42,.075],[1,1.24,.11],[1,1.05,.17],[.16,1.08,.27]]){
   const line=points.map(([x,y,z,r])=>[...project(x-.59*z*offset,y-.24*z*offset,0),r*78*width])
   g.beginPath()
   for(const side of [1,-1])for(let j=0;j<=60;j++){
@@ -252,9 +273,19 @@ function castShadow(p){
    const dx=b[0]-a[0],dy=b[1]-a[1],q=side*line[i][2]/(Math.hypot(dx,dy)||1)
    g.lineTo(line[i][0]-dy*q,line[i][1]+dx*q)
   }
-  g.closePath();g.fillStyle='rgba(38,16,4,'+alpha+')';g.fill()
+  g.closePath()
+  const shade=g.createLinearGradient(...line[0].slice(0,2),...line[60].slice(0,2))
+  shade.addColorStop(0,'rgba(38,16,4,'+alpha+')')
+  shade.addColorStop(.77,'rgba(38,16,4,'+alpha+')')
+  shade.addColorStop(1,'rgba(38,16,4,0)')
+  g.fillStyle=shade;g.fill()
  }
  const [x,y,z]=p.target
+ const mid=project((p.base[0]+x)*.5-.47*z,(p.base[1]+y)*.5-.18*z,0)
+ const neckShade=g.createRadialGradient(...mid,0,...mid,46)
+ neckShade.addColorStop(0,'rgba(44,17,3,.39)')
+ neckShade.addColorStop(1,'rgba(44,17,3,0)')
+ g.fillStyle=neckShade;g.fillRect(mid[0]-46,mid[1]-46,92,92)
  g.translate(...project(x-.6*z,y-.22*z,0));g.rotate(.46);g.scale(1,.74)
  const haze=g.createRadialGradient(0,0,7,0,0,54)
  haze.addColorStop(0,'rgba(41,14,1,.48)');haze.addColorStop(.65,'rgba(51,22,6,.32)');haze.addColorStop(1,'rgba(49,19,5,0)')

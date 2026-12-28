@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12B
+# Kingdom of the Cobras · Phase 12C
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -41,10 +41,12 @@ With rerolls off, no decisions affect fair dice. No bonus rolls or weighted dice
   with a software depth buffer. The static environment is a pre-rendered image.
   Tap the board between turns to zoom. Rolling restores the whole board.
 - cobra.js sweeps a tapered section along a raised curve in board space.
+  The head uses a cubic skull profile and separate jaw hinges. Curved throat
+  plates, a dark collar and flank scales share the deforming hood.
   Planted coils support breathing, neck sway, tracking and strike recoil.
   Layered tapered shadows follow the animated body.
   The curve drives the body, projected shadow and swallow wave. Procedural
-  scale pigment and gloss variation, ribbed throat plates, paired hood markings, a flaring hood, independently moving
+  scale pigment and gloss variation, ribbed throat plates, curved hood flanks, a flaring hood, independently moving
   jaws, fangs and tongue are drawn each frame. Approaching within three numbers
   raises alertness. Only a resolved landing can trigger a bite. Contact and
   swallowing are authored effects rather than rigid-body simulation.

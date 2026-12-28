@@ -17,11 +17,16 @@ def match(b,mode):
  t=page(b,True)
  t.select_option('#speed','8')
  t.click('#setup');t.select_option('#mode',mode)
- if mode=='Adventure':t.select_option('#difficulty','Medium')
+ if mode=='Adventure':
+  t.select_option('#difficulty','Medium')
+  t.locator('#seats .kit').first.select_option(label='Royal guard')
+  t.locator('#seats input').first.fill('#ba49db')
+  t.locator('#seats input').nth(1).fill('#11ae92')
  t.click('#begin');t.mouse.move(1,1)
  t.wait_for_function('!busy')
  assert t.evaluate('state.players.every(p=>p.square===1)&&state.config.mode')==mode
  t.wait_for_timeout(700)
+ t.click("figure");t.wait_for_timeout(1300);t.click("figure")
  turns=[]
  for i in range(1000):
   if t.evaluate('state.winner!==null'):break

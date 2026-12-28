@@ -6,7 +6,7 @@ function hud(){
  const c=state.config,i=state.active
  $('players').replaceChildren(...state.players.map((p,k)=>{
   const el=document.createElement('div')
-  el.className='seat'+(k===i?' active':'');el.style.setProperty('--color',colors[k])
+  el.className='seat'+(k===i?' active':'');el.style.setProperty('--color','rgb('+rgb(dye(k)).map(v=>Math.round(100+v*.6)).join(',')+')')
   el.innerHTML='<span>'+(k+1)+' · '+names[k]+'</span><b>'+(k===i?pos:p.square)+'</b>'+(c.seats[k]==='human'?'Local':'CPU')+(p.available?' ◆':'')
   return el
  }))
@@ -61,17 +61,13 @@ async function playTurn(replace=false){
  if(result.ladder){
   route=result.ladder
   message.textContent=name+' climbs '+route[0]+' → '+route[1]
-  await animate(pos===55?'climb':'route',(pos===55?4500:1700)/pace)
+  await animate('climb',(pos===55?4500:1700)/pace)
   pos=result.top;hud();note='climbed to '+pos
  }
  if(result.snake){
   route=result.snake
   message.textContent=name+' bitten on '+pos+' · Sliding to '+result.end
-  if(route[0]===84){
-   await animate('strike',2450/pace);await animate('slide',3900/pace)
-  }else{
-   await animate('lunge',Math.max(200,700/pace));await animate('route',Math.max(300,1900/pace))
-  }
+  await animate('strike',2450/pace);await animate('slide',3900/pace)
   note='bitten on '+pos+' → '+result.end
  }
  pos=result.end;action='idle';paint(performance.now());hud()
@@ -102,14 +98,20 @@ function settings(){
  $('seats').replaceChildren(...names.map((name,i)=>{
   const el=document.createElement('label')
   el.innerHTML=name+'<select><option value="human">Human</option><option value="easy">CPU · Easy</option><option value="normal">CPU · Normal</option><option value="hard">CPU · Hard</option></select>'
-  el.lastChild.value=c.seats[i]??'human';return el
+  el.lastChild.value=c.seats[i]??'human'
+  const style=document.createElement('select');style.className='kit';style.setAttribute('aria-label',name+' equipment')
+  for(const item of liveries)style.add(new Option(item))
+  style.selectedIndex=kit(i)
+  const color=document.createElement('input');color.type='color';color.value=dye(i);color.setAttribute('aria-label',name+' cloth')
+  el.append(style,color);return el
  }))
  $('problem').textContent='';showFields();dialog.showModal()
 }
 $('begin').onclick=async()=>{
  const routes=k=>$(k).value.split(',').map(x=>x.split('-').map(Number))
  const c={mode:$('mode').value,difficulty:$('difficulty').value,reroll:$('reroll').checked,
- seats:Array.from($('seats').querySelectorAll('select')).slice(0,+$('count').value).map(e=>e.value),
+ seats:Array.from($('seats').querySelectorAll('select:not(.kit)')).slice(0,+$('count').value).map(e=>e.value),
+ dyes:Array.from(document.querySelectorAll('#seats input'),e=>e.value),kits:Array.from(document.querySelectorAll('#seats .kit'),e=>e.selectedIndex),
  snakes:routes('snakes'),ladders:routes('ladders')}
  try{
   if(!c.snakes.some(([a,b])=>a===84&&b===40)||!c.ladders.some(([a,b])=>a===55&&b===83))throw Error()

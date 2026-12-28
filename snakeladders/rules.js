@@ -12,6 +12,8 @@ const Rules=(()=>{
   const {mode,difficulty,seats,ladders,snakes,reroll}=config
   check(['Classic','Adventure'].includes(mode)&&Object.keys(radii).includes(difficulty)&&typeof reroll==='boolean')
   check(Array.isArray(seats)&&seats.length>=2&&seats.length<=4&&seats.every(k=>['human','easy','normal','hard'].includes(k)))
+  if(config.dyes!==undefined)check(Array.isArray(config.dyes)&&config.dyes.length===4&&config.dyes.every(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x)))
+  if(config.kits!==undefined)check(Array.isArray(config.kits)&&config.kits.length===4&&config.kits.every(x=>[0,1,2].includes(x)))
   const sources=new Set()
   for(const [list,dir] of [[ladders,1],[snakes,-1]]){
    check(Array.isArray(list))

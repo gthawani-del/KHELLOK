@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 9
+# Kingdom of the Cobras · Phase 10
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -38,9 +38,25 @@ With rerolls off, no decisions affect fair dice. No bonus rolls or weighted dice
   events, reject stale revisions and return prior results for duplicate commands.
   Do not accept client-selected dice or winners. No backend credentials belong here.
 - renderer.js skins the reduced mesh from rig.gz and rasterizes triangles on
-  the CPU. scene.js draws a single active 3D warrior, numbered seat markers,
-  the main 3D ladder and cobra, and simpler canvas routes on board.webp.
-  Tap the board to zoom. Contact poses are authored, not collision simulation.
+  the CPU. pieces.js fits the same 3D cobra, ladder and warrior assets to every
+  route and seat. A shared depth buffer caches the ladders and grounded bodies.
+  Hood, head, tongue and character poses are sampled in real time. The sandstone
+  board and scenery remain a fixed camera image. Contact poses are authored.
+  Tap the board between turns to zoom. Rolling restores the whole board.
+
+## Customisation
+
+New game lets each seat choose control type, cloth colour and equipment.
+Warrior is the plain Rajput. Shield guard adds a back shield and silver trim.
+Royal guard adds the shield and a gold turban ornament. All share one base
+body and face. Seat names remain Ruby, Azure, Gold and Jade regardless of dye.
+Changes apply when starting a new match. Restart reuses the current configuration.
+Saved appearances are optional fields so Phase 9 saves can still be loaded.
+
+Snakes stay on their numbered routes for the whole match. The four default
+scale finishes are assigned in list order. The heads can strike adjacent
+squares in Adventure without changing their home squares. Snake materials
+are defined in renderer.js and are not a player setting.
 
 ## Tests
 
@@ -50,3 +66,5 @@ python recovery.py. The former records two random Rapid matches from 1,
 with the local roll button clicked by Playwright and the CPU taking turns
 automatically. The latter checks local saves, reload and 4-seat rotation.
 Video files and captures are local test output only.
+
+Run python pieces_test.py to sample all stock route poses in both modes and check appearance persistence.

@@ -46,3 +46,7 @@ for(let seats=2;seats<=4;seats++)for(const mode of ['Classic','Adventure'])for(c
 }
 assert.throws(()=>make({ladders:[[55,83]],snakes:[2,3,4,5,6,7].map(x=>[x,1])}))
 console.log('PASS · 480 complete games, boundary, reroll, recovery and invalid board checks')
+const dressed=make({kits:[2,1,0,0],dyes:['#00c055','#336699','#999999','#c104fa']})
+assert.deepEqual(R.restore(JSON.stringify(dressed)),dressed)
+assert.throws(()=>make({kits:[3,1,2,0]}))
+assert.throws(()=>make({dyes:['invalid']}))

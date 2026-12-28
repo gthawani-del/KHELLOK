@@ -3,7 +3,7 @@ with sync_playwright() as p:
  b=launch(p);t=page(b);t.set_viewport_size({'width':390,'height':844})
  t.select_option('#speed','8')
  t.click('#setup');t.select_option('#count','4')
- for sel in t.locator('#seats select').all():sel.select_option('human')
+ for sel in t.locator('#seats select:not(.kit)').all():sel.select_option('human')
  t.check('#reroll');t.click('#begin')
  t.click('#roll');t.wait_for_selector('#redo')
  d=t.evaluate('pending');assert 1<=d<=6

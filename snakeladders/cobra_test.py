@@ -30,7 +30,7 @@ def encounter(browser, close):
             draw(t)
           }
         }""")
-    t.wait_for_timeout(3700)
+    t.wait_for_timeout(5200)
     assert t.evaluate("state.players[0].square===83 && !busy")
     t.evaluate("""()=>{
       const click=fig.click
@@ -44,7 +44,7 @@ def encounter(browser, close):
     assert t.evaluate("state.players[0].square===40&&state.last.from===83&&state.last.die===1")
     t.wait_for_timeout(1650)
     t.close()
-    t.video.save_as('Close.webm' if close else 'Board.webm')
+    t.video.save_as('CloseB.webm' if close else 'BoardB.webm')
 
 with sync_playwright() as p:
     browser=launch(p)

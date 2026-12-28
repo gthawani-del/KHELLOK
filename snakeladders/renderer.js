@@ -25,7 +25,7 @@ function tri(v,a,b,c,col,tex=null){
  const nx=w*n-q*m,ny=q*s-u*n,nz=u*m-w*s
  const norm=1/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-18)
  const lit=Math.max(0,(.55*nx-.46*ny+.69*nz)*norm)
- const light=.53+.65*lit+.28*lit**10
+ const l2=lit*lit,l4=l2*l2,light=.53+.65*lit+.28*l4*l4*l2
  const color=0xff000000|Math.min(255,col[0]*light)|Math.min(255,col[1]*light*.97)<<8|Math.min(255,col[2]*light*.91)<<16
  for(let j=t;j<=h;j++)for(let i=l;i<=r;i++){
   let e=((i-x)*by-(j-y)*bx)/D,f=(ax*(j-y)-ay*(i-x))/D
@@ -89,33 +89,85 @@ function warrior(seat,frame,offset,angle,scale,transform){
  for(const part of model.parts.slice(0,15).concat(extras[kit(seat)],costume(seat))){
   skin(part)
   const [v,f,p,o]=part
+  const height=scale*characterScale(seat)
   for(let i=0;i<v.length;i+=6){
    let x=o[i+3],y=o[i+4],z=o[i+5]
    if(transform)[x,y,z]=transform(x,y,z,true)
-   vertex(o,i,scale*(C*x-S*y)+offset[0],scale*(S*x+C*y)+offset[1],scale*z*characterScale(seat)+offset[2])
+   vertex(o,i,scale*(C*x-S*y)+offset[0],scale*(S*x+C*y)+offset[1],height*z+offset[2])
+   bounds(o,i)
   }
   mesh(o,f,p.length===19?palette:p)
  }
 }
-function render(now,frame,snake,offset,angle,reach,transform){
+// Immutable depth and colour for planted bodies, ladders and waiting players.
+const back=document.createElement('canvas')
+back.width=W;back.height=H
+const front=document.querySelector('canvas')
+front.before(back)
+const bg=back.getContext('2d')
+let livePath,sceneKey='',left,topEdge,right,bottom
+function bounds(o,i){
+ left=Math.min(left,o[i]);right=Math.max(right,o[i])
+ topEdge=Math.min(topEdge,o[i+1]);bottom=Math.max(bottom,o[i+1])
+}
+function composite(dest,x,y,w,h){
+ if(w<=0||h<=0)return
+ ctx.putImageData(img,0,0,x,y,w,h)
+ dest.shadowColor='#2a1109aa';dest.shadowOffsetX=-5;dest.shadowOffsetY=6;dest.shadowBlur=5
+ dest.drawImage(layer,x,y,w,h,x,y,w,h);dest.shadowColor='transparent'
+}
+function beginLayer(){
  const c=state.config
- if(c!==cachedConfig)prepare()
- rgba.set(basePixels);depth.set(baseDepth)
- for(const path of paths)cobra(path,now)
+ const moving=action==='roam'
+ const encounter=action==='strike'||action==='swallow'
+ const nearest=paths.reduce((a,b)=>!a||Math.abs(b.head-pos)<Math.abs(a.head-pos)?b:a,null)
+ livePath=moving?paths[relocation.index]:encounter?paths[c.snakes.indexOf(route)]:nearest
+ const key=[zoom,focusX,focusY,state.active,state.revision,livePath?.k,moving,
+   ...state.players.map(p=>p.square),action==='idle'&&state.players.some((p,i)=>i!==state.active&&pos===p.square)].join('/')
+ if(c!==cachedConfig||key!==sceneKey){
+  prepare()
+  sceneKey=key
+  bg.clearRect(0,0,W,H)
+  // Paint the original full-resolution shadows once underneath the cached meshes.
+  g.clearRect(0,0,W,H);g.save()
+  if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
+  for(const p of paths){
+   if(p===livePath&&moving)continue
+   castShadow(p,true)
+   if(p!==livePath)castShadow(p)
+   cobra(p,p===livePath?'body':'full')
+  }
+  g.restore();bg.drawImage(front,0,0)
+  drawPlayers(true)
+  baseDepth.set(depth)
+  composite(bg,0,0,W,H)
+ }
+ g.clearRect(0,0,W,H)
+ left=W;right=0;topEdge=H;bottom=0
+ depth.set(baseDepth);rgba.fill(0)
+}
+function drawPlayers(waiting,frame,offset,angle,transform){
  for(let i=0;i<state.players.length;i++){
   const active=i===state.active,n=active?pos:state.players[i].square
   const group=state.players.map((p,j)=>(j===state.active?pos:p.square)===n?j:-1).filter(j=>j>=0)
   const count=group.length,m=group.indexOf(i),packed=count>1&&(!active||action==='idle')
-  if(active&&action==='strike'&&u>.54)continue
-  if(active&&action==='swallow'&&u<.83)continue
+  if(active===waiting)continue
   if(active&&!packed)warrior(i,frame,offset,angle,1,transform)
   else{
    const [x,y,z]=location3(n),s=packed?(count>2?.59:.74):.89
    const dx=packed?(count===2?(m-.5)*.49:(m%2-.5)*.5):0
    const dy=packed&&count>2?(m<2?.24:-.24):0
-   warrior(i,169,[x+dx+1.60*s,y+dy-3.32*s,z+.007*Math.sin(now*.003+i)],0,s)
+   warrior(i,169,[x+dx+1.60*s,y+dy-3.32*s,z+.007*Math.sin(i)],0,s)
   }
  }
- ctx.putImageData(img,0,0)
- g.shadowColor='#2a1109aa';g.shadowOffsetX=-5;g.shadowOffsetY=6;g.shadowBlur=5;g.drawImage(layer,0,0);g.shadowColor='transparent';rendered++
+}
+function render(now,frame,snake,offset,angle,reach,transform){
+ if(livePath){
+  if(action==='roam')cobra(livePath)
+  else cobra(livePath,'head')
+ }
+ drawPlayers(false,frame,offset,angle,transform)
+ const x=Math.max(0,Math.floor(left)),y=Math.max(0,Math.floor(topEdge))
+ composite(g,x,y,Math.min(W,Math.ceil(right)+1)-x,Math.min(H,Math.ceil(bottom)+1)-y)
+ rendered++
 }

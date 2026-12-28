@@ -28,21 +28,19 @@ function snakePose(k,now){
  const track=(strike||swallow?0:alert)*limit(Math.abs(victim[0]-B[0])*2)*limit(2-Math.abs(pos-head)*.5)
  const yaw=(mix((k%2?1:-1)*.61,Math.sign(victim[0]-B[0])*.82,track)+.105*Math.sin(phase*.73+.55))*(1-lunge)
  const pitch=.69+.044*Math.cos(phase*.8)-.58*lunge
- const wave=swallow?1-ease(u):2
- const base=[B[0]+shift+.12,B[1]+(head>90?-.59:-.17),.51+.055*alert]
+ const base=[B[0]+shift+.12,B[1]+(head>90?-.59:-.17),.55]
  const dx=base[0]-A[0],dy=base[1]-A[1],len=Math.hypot(dx,dy)||1
  function body(t){
   const bend=ease(limit((t-.68)/.32))
-  const ripple=.058*Math.sin(phase*1.3+9*t)*bend+.093*coil-.065*lunge
-  const arc=ripple*Math.sin(Math.PI*t)*t+Math.sin(Math.PI*t)*Math.sin(4.65*Math.PI*t+.46*k)*Math.min(.54,.15*len)
-  const radius=size*(.005+.176*Math.sin(Math.PI*.69*t)**.79)*(1+.032*Math.sin(phase*.88+3*t)*t+.052*coil*bend)
-  const point=[A[0]+dx*t-arc*dy/len+sway*bend*(1-bend),
+  const arc=Math.sin(Math.PI*t)*Math.sin(4.65*Math.PI*t+.46*k)*Math.min(.54,.15*len)
+  const radius=size*(.005+.176*Math.sin(Math.PI*.69*t)**.79)
+  const point=[A[0]+dx*t-arc*dy/len,
    A[1]+dy*t+arc*dx/len,radius+bend*(base[2]-radius),radius]
   const blend=ease(limit((t-.84)/.16)),rise=.055-(1-t)*1.9
-  for(let i=0;i<3;i++)point[i]=mix(point[i],base[i]+(aim[i]-base[i])*rise,blend)
+  for(let i=0;i<3;i++)point[i]=mix(point[i],base[i]+([-.12,.83,.8][i])*rise,blend)
   return point
  }
- return {k,A,B,head,phase,body,base,target:aim,yaw,pitch,alert,coil,lunge,jaw,size,wave,swallow}
+ return {k,A,B,head,phase,body,base,target:aim,yaw,pitch,alert,coil,lunge,jaw,size}
 }
 
 // Packed rest meshes and three UV atlases from bake.py.
@@ -57,12 +55,13 @@ async function loadCobra(){
  maps=new Uint8Array(bytes,2*(n+m))
  if(maps.length!==256*256*8*3)throw Error('Invalid cobra bake')
 }
+let nearCull=false
 const basis=new Float32Array(12*18000)
 const snakeBuf=new Float32Array(12*18000)
 function snakeFace(a,b,c,skin){
  const o=snakeBuf,x=o[a],y=o[a+1],ax=o[b]-x,ay=o[b+1]-y,bx=o[c]-x,by=o[c+1]-y
  const D=ax*by-ay*bx
- if(Math.abs(D)<.02)return
+ if(Math.abs(D)<.02||nearCull&&(skin===2&&D<0||skin===3&&D>0))return
  const left=Math.max(0,Math.ceil(Math.min(x,o[b],o[c]))),right=Math.min(W-1,Math.floor(Math.max(x,o[b],o[c])))
  const top=Math.max(0,Math.ceil(Math.min(y,o[b+1],o[c+1]))),bottom=Math.min(H-1,Math.floor(Math.max(y,o[b+1],o[c+1])))
  if(left>right||top>bottom)return
@@ -90,10 +89,11 @@ function snakeFace(a,b,c,skin){
    const occ=(g*o[a+11]+e*o[b+11]+f*o[c+11])*ao
    const diffuse=occ*(.41+.92*nl+.32*rim)
    // GGX distribution with Smith-Schlick masking and dielectric Fresnel.
-   const a2=rough**4,k=(rough+1)**2/8,d=1+nh*nh*(a2-1)
+   const a2=rough*rough*rough*rough,k=(rough+1)**2/8,d=1+nh*nh*(a2-1)
    const vis=nl/((nv*(1-k)+k)*(nl*(1-k)+k))
    const F=.044
-   const spec=occ*(Math.min(192,980*F*a2*vis/(4*Math.PI*d*d))+46*rim**9+26*nh**6)
+   const r4=rim*rim*rim*rim,h3=nh*nh*nh
+   const spec=occ*(Math.min(192,980*F*a2*vis/(4*Math.PI*d*d))+46*r4*r4*rim+26*h3*h3)
    r=maps[tex]*diffuse+spec
    gg=maps[tex+1]*diffuse*.98+spec*.96
    bb=maps[tex+2]*diffuse*.94+spec*.94
@@ -106,10 +106,11 @@ function snakeFace(a,b,c,skin){
   rgba[at]=0xff000000|Math.min(255,r)|Math.min(255,gg)<<8|Math.min(255,bb)<<16
  }
 }
-function cobra(p){
- const {phase,body,base,target:T,size:S,jaw,alert,coil,lunge,yaw,pitch,swallow,wave,k}=p
+function cobra(p,part="full"){
+ const {phase,body,base,target:T,size:S,jaw,alert,coil,lunge,yaw,pitch,k}=p
  const o=snakeBuf,hide=lacquer[k%4],dark=[28,19,14],belly=[222,172,101],bone=[249,222,158]
  const near=zoom&&Math.abs(540+540*model.camera[0]*T[0]/24-focusX)<470
+ nearCull=near
  const sides=near?36:20
  let cursor=0
  // Parameterized rings with normals from neighbouring sections, plus a
@@ -129,7 +130,7 @@ function cobra(p){
    const inv=(nx*.04-ny*.39+nz*.92<0?-1:1)/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-15)
    nx*=inv;ny*=inv;nz*=inv
    if(amount>=1){
-    const du=1/(Math.hypot(r,s,t)||1),dv=1/(Math.hypot(x,y,z)||1)
+    const du=1/(Math.sqrt(r*r+s*s+t*t)||1),dv=1/(Math.sqrt(x*x+y*y+z*z)||1)
     basis[a]=r*du;basis[a+1]=s*du;basis[a+2]=t*du
     basis[a+3]=x*dv;basis[a+4]=y*dv;basis[a+5]=z*dv
     o[a+6]=nx;o[a+7]=ny;o[a+8]=nz
@@ -145,28 +146,29 @@ function cobra(p){
  }
  function put(x,y,z,color,U=0,V=0,v=1){
   vertex(o,cursor,x,y,z)
+  bounds(o,cursor)
   o[cursor+6]=color[0]*v;o[cursor+7]=color[1]*v;o[cursor+8]=color[2]*v
   o[cursor+11]=v;o[cursor+9]=U;o[cursor+10]=V
  }
- const swell=t=>swallow?.19*Math.exp(-(((t-wave)*12)**2))*Math.sin(Math.PI*u)**.45:0
  let P,R,ca,sa,ct,st,L=0
- surface(near?104:72,sides,1,0,(t,f)=>{
+ if(part!=="head")surface(near?104:72,sides,1,0,(t,f)=>{
   if(!f){
    const a=body(Math.max(0,t-.004)),b=body(Math.min(1,t+.004)),last=P
-   P=body(t);R=P[3]+swell(t)
+   P=body(t);R=P[3]
    if(last)L+=Math.hypot(P[0]-last[0],P[1]-last[1],P[2]-last[2])
    const theta=Math.atan2(b[1]-a[1],b[0]-a[0]),tilt=Math.atan2(b[2]-a[2],Math.hypot(b[0]-a[0],b[1]-a[1]))
    ca=Math.cos(theta);sa=Math.sin(theta);ct=Math.cos(tilt);st=Math.sin(tilt)
   }
   const th=TAU*f,h=R*Math.sin(th),w=R*Math.cos(th)
-  put(P[0]-sa*w-ca*h*st,P[1]+ca*w-sa*h*st,P[2]+ct*h+swell(t)*.5,
+  put(P[0]-sa*w-ca*h*st,P[1]+ca*w-sa*h*st,P[2]+ct*h,
    hide,f,L*.56,(.81+.19*Math.max(0,Math.sin(th)))*(1-k*.028))
  })
+ if(part==="body")return
  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw)
- function local(x,y,z,...attr){
+ function local(x,y,z,col,U,V,value){
   x*=1.09;y*=1.09;z*=1.12
   const b=x*sy+y*cy
-  put(T[0]+S*(x*cy-y*sy),T[1]+S*(b*cp+z*sp),T[2]+S*(z*cp-b*sp),...attr)
+  put(T[0]+S*(x*cy-y*sy),T[1]+S*(b*cp+z*sp),T[2]+S*(z*cp-b*sp),col,U,V,value)
  }
  // Folded ribs widen towards the skull. The pale ventral scutes and
  // dark ocelli follow the surface rather than being screen-space decals.
@@ -184,9 +186,9 @@ function cobra(p){
   put(xx,yy,zz,hide,f,t,1-.47*ease(limit((t-.77)/.2))*(1-jaw*.56))
  })
  // Head and jaw rotate about a shared hinge at the back of the mouth.
- function joint(x,y,z,angle,...attr){
+ function joint(x,y,z,angle,col,U,V,value){
   const c=Math.cos(angle),s=Math.sin(angle)
-  local(x,y*c-z*s,y*s+z*c,...attr)
+  local(x,y*c-z*s,y*s+z*c,col,U,V,value)
  }
  const open=.003+jaw*.92,upper=-open*.36,lower=open*.75
  surface(near?48:24,near?48:24,3,0,(t,f)=>{
@@ -234,7 +236,8 @@ function cobra(p){
   })
  }
 }
-function castShadow(p){
+function castShadow(p,bodyOnly=false){
+ if(bodyOnly){
  g.save()
  g.lineCap='round';g.lineJoin='round'
  // Filled tapered ribbons avoid overlapping stamps at the bends.
@@ -254,6 +257,9 @@ function castShadow(p){
   shade.addColorStop(1,'rgba(38,16,4,0)')
   g.fillStyle=shade;g.fill()
  }
+ g.restore();return
+ }
+ g.save()
  const [x,y,z]=p.target
  const mid=project((p.base[0]+x)*.5-.47*z,(p.base[1]+y)*.5-.18*z,0)
  const neckShade=g.createRadialGradient(...mid,0,...mid,46)

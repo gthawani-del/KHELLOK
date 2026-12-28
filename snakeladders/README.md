@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12D
+# Kingdom of the Cobras · Phase 12E
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -45,11 +45,26 @@ With rerolls off, no decisions affect fair dice. No bonus rolls or weighted dice
   plates, a dark collar and flank scales share the deforming hood.
   Planted coils support breathing, neck sway, tracking and strike recoil.
   Layered tapered shadows follow the animated body.
-  The curve drives the body, projected shadow and swallow wave. Procedural
-  scale pigment and gloss variation, ribbed throat plates, curved hood flanks, a flaring hood, independently moving
-  jaws, fangs and tongue are drawn each frame. Approaching within three numbers
-  raises alertness. Only a resolved landing can trigger a bite. Contact and
-  swallowing are authored effects rather than rigid-body simulation.
+  The warrior follows the same curve as the body through the slide. The
+  internal action name "swallow" is retained for existing replay hooks.
+  A bite is triggered only by the turn resolver.
+
+## Phase 12E rendering and checks
+
+The back canvas stores ladders, waiting players, planted bodies, shadows and
+inactive cobras. Their depth buffer participates in each active frame. The
+nearest or interacting cobra animates while others hold their pose. An
+Adventure relocation animates its entire snake. The foreground updates the
+pixel bounds of the live mesh with the original 1080 by 960 projection.
+The clock targets roughly 30 updates per second on a 60 Hz display.
+
+Run python strike_test.py for the visibility regression and python fps.py
+for controlled Classic (83 to 84) and Adventure Medium (82 to 83) turns.
+Use --record for Playwright capture, --board or --zoom to select a lens.
+Inspection zoom is held by the test harness only. Reported motion FPS is
+the number of completed frame intervals divided by elapsed time across
+walk, strike and slide. Each phase prints frames, FPS, average paint ms
+and longest gap ms. Browser video encoding has its own frame cadence.
 
 ## Customisation
 

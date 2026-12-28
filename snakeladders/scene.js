@@ -1,4 +1,4 @@
-const g=document.querySelector('canvas').getContext('2d')
+const g=front.getContext('2d')
 const colors=['#ff8273','#80d2ff','#ffda75','#b5f5aa']
 let pos=1,busy=true,route,attacker
 const fig=document.querySelector('figure'),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),limit=t=>Math.max(0,Math.min(1,t))
@@ -28,17 +28,25 @@ function paint(now){
   z=mix(A[2],B[2],q)-.21*(1-q)
  }else if(action==='climb'){
   transform=rails[state.config.ladders.indexOf(route)];a=1+118*u;x=y=z=0;b=105+u*40
- }else if(action==='strike'){
-  a=169+29*limit(u*2)
-  z+=.14*ease(limit((u-.31)*5))
- }else if(action==='swallow'&&u>=.83){
-  const [tx,ty,tz]=location3(route[1]),q=limit((u-.83)/.17)
-  x=tx+1.6;y=ty-3.32;z=tz+.38*Math.sin(q*Math.PI)
  }
  paths=state.config.snakes.map((_,i)=>snakePose(i,now))
- g.clearRect(0,0,W,H)
+ if(action==='strike'||action==='swallow'){
+  const slide=action==='swallow',path=paths[state.config.snakes.indexOf(route)]
+  const catchUp=slide?1:ease(limit((u-.48)/.52))
+  const travel=slide?ease(u):0
+  const [sx,sy,sz,r]=path.body(1-travel)
+  const lift=(sz+r+.045)*(1-ease(limit((travel-.89)/.11)))
+  a=169+23*(slide?1:limit(u*2))*(1-ease(limit((travel-.82)/.18)))
+  x=mix(loc[0],sx,catchUp)+1.6
+  y=mix(loc[1],sy-.085*(1-travel),catchUp)-3.32
+  z=mix(loc[2],lift,catchUp)+.13*Math.sin(Math.PI*catchUp)
+ }
+ beginLayer()
  g.save();if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
- for(const path of paths)castShadow(path)
+ if(livePath){
+  if(action==='roam')castShadow(livePath,true)
+  castShadow(livePath)
+ }
  const radius=Rules.radius(state.config)
  for(const [head] of state.config.snakes)for(let j=Math.max(1,head-radius);j<=Math.min(99,head+radius);j++){
   const [px,py]=project(...location3(j))
@@ -56,7 +64,7 @@ function paint(now){
  render(now,a,b,[x,y,z],turnAngle,reach,transform)
 }
 function loop(t){
- if(!busy&&t-last>75){paint(t);last=t}
+ if(!busy&&t-last>=32){paint(t);last=t}
  requestAnimationFrame(loop)
 }
 fig.onclick=()=>{
@@ -71,6 +79,8 @@ function animate(name,duration){
  return new Promise(resolve=>{
   const start=performance.now()
   function tick(now){
+   if(now-last<32&&now-start<duration){requestAnimationFrame(tick);return}
+   last=now
    u=limit((now-start)/duration);paint(now)
    if(u<1)requestAnimationFrame(tick);else resolve()
   }

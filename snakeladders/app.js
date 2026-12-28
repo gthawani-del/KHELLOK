@@ -68,9 +68,9 @@ async function playTurn(replace=false){
  }
  if(result.snake){
   route=result.snake
-  message.textContent=name+' bitten on '+pos+' · Swallowed!'
+  message.textContent=name+' bitten on '+pos+' · Hold on!'
   await animate('strike',Math.max(780,1900/pace))
-  message.textContent='The cobra releases '+name+' at '+result.end+'.'
+  message.textContent='The cobra releases '+name+' onto its back · Sliding to '+result.end+'.'
   await animate('swallow',Math.max(1060,2600/pace))
   note='bitten on '+pos+' → '+result.end
  }

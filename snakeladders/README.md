@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 11
+# Kingdom of the Cobras · Phase 12A
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -42,7 +42,7 @@ With rerolls off, no decisions affect fair dice. No bonus rolls or weighted dice
   Tap the board between turns to zoom. Rolling restores the whole board.
 - cobra.js sweeps a tapered section along a raised curve in board space.
   The curve drives the body, projected shadow and swallow wave. Procedural
-  scale relief, gold spectacle markings, a flaring hood, independently moving
+  scale shading, ribbed throat plates, paired hood markings, a flaring hood, independently moving
   jaws, fangs and tongue are drawn each frame. Approaching within three numbers
   raises alertness. Only a resolved landing can trigger a bite. Contact and
   swallowing are authored effects rather than rigid-body simulation.
@@ -83,4 +83,4 @@ Video files and captures are local test output only.
 
 Run python pieces_test.py to sample all stock route poses in both modes and check appearance persistence.
 
-python cobra_test.py records a controlled 83→84 close-up with a fixed die of one. It is separate from the two random full matches.
+python cobra_test.py records a controlled 83→84 encounter in both camera views with a fixed die of one. It is separate from the two random full matches.

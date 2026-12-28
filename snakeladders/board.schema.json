@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kingdom of the Cobras board preset",
+  "description": "Portable initial match configuration from Rules.initialConfig. Use Rules.create after schema validation to check route direction, unique starting squares and reachability. The UI reserves 55 to 83 and 84 to 40 for the original landmark routes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion","mode","difficulty","roaming","interval","reroll","seats","characters","kits","skins","dyes","ladders","snakes"],
+  "properties": {
+    "schemaVersion": {"const": 2},
+    "mode": {"enum": ["Classic","Adventure"]},
+    "difficulty": {"enum": ["Easy","Medium","Hard","Extreme"]},
+    "roaming": {"type": "boolean"},
+    "interval": {"type": "integer","minimum": 1,"maximum": 5,"description": "Completed rounds per relocation opportunity"},
+    "reroll": {"type": "boolean"},
+    "seats": {"type": "array","minItems": 2,"maxItems": 4,"items": {"enum": ["human","easy","normal","hard"]}},
+    "characters": {"$ref":"#/$defs/threeChoices"},
+    "kits": {"$ref":"#/$defs/threeChoices"},
+    "skins": {"type":"array","minItems":4,"maxItems":4,"items":{"enum":[0,1,2,3]}},
+    "dyes": {"type":"array","minItems":4,"maxItems":4,"items":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}},
+    "ladders": {"$ref":"#/$defs/routes","contains":{"const":[55,83]}},
+    "snakes": {"$ref":"#/$defs/routes","contains":{"const":[84,40]}}
+  },
+  "if": {"properties":{"mode":{"const":"Classic"}}},
+  "then": {"properties":{"roaming":{"const":false}}},
+  "$defs": {
+    "threeChoices":{"type":"array","minItems":4,"maxItems":4,"items":{"enum":[0,1,2]}},
+    "routes":{
+      "type":"array","uniqueItems":true,"maxItems":98,
+      "items":{
+        "type":"array","minItems":2,"maxItems":2,
+        "prefixItems":[
+          {"type":"integer","minimum":2,"maximum":99},
+          {"type":"integer","minimum":1,"maximum":100}
+        ]
+      }
+    }
+  }
+}

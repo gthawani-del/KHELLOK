@@ -13,6 +13,8 @@ function hud(){
  $('turn').textContent=state.revision+(state.winner===null?1:0)
  $('match').textContent=c.mode+(c.mode==='Adventure'?' · '+c.difficulty:'')+'  /  '+(state.winner!==null?names[i]+' wins':names[i]+' to play')
  $('zone').textContent=Rules.radius(c)?'Bite range ±'+Rules.radius(c)+(c.difficulty==='Extreme'?' · 50%':''):'Exact square only'
+ const next=Rules.forecast(state)
+ $('forecast').textContent=next?'After round '+(Math.floor(state.revision/c.seats.length)+1)+' · Cobra '+next.from+' → '+next.to+' if clear':c.roaming?'Roaming · Every '+c.interval+' round'+(c.interval===1?'':'s'):'Fixed cobras'
  $('status').textContent=saveOK?'Saved locally':'Session only'
 }
 async function save(snapshot=state){
@@ -33,7 +35,7 @@ function refresh(){
 }
 async function playTurn(replace=false){
  if(busy||dialog.open)return
- if(state.winner!==null)return newMatch(state.config)
+ if(state.winner!==null)return newMatch(Rules.initialConfig(state))
  if(zoom)fig.click()
  busy=true;controls()
  const actor=state.active,skill=state.config.seats[actor],name=names[actor]
@@ -66,12 +68,20 @@ async function playTurn(replace=false){
  }
  if(result.snake){
   route=result.snake
-  message.textContent=name+' bitten on '+pos+' · Sliding to '+result.end
-  await animate('strike',2450/pace);await animate('slide',3900/pace)
+  message.textContent=name+' bitten on '+pos+' · Swallowed!'
+  await animate('strike',Math.max(780,1900/pace))
+  message.textContent='The cobra releases '+name+' at '+result.end+'.'
+  await animate('swallow',Math.max(1060,2600/pace))
   note='bitten on '+pos+' → '+result.end
  }
  pos=result.end;action='idle';paint(performance.now());hud()
  await wait(Math.max(170,450/pace))
+ if(result.roam){
+  relocation=result.roam
+  message.textContent='Round complete · Cobra moves '+relocation.from+' → '+relocation.to
+  await animate('roam',Math.max(700,1550/pace))
+  relocation=null
+ }
  state=result.state
  message.textContent=state.winner===null?name+' '+note+'. '+names[state.active]+' plays next.':name+' wins on square 100 in '+state.revision+' turns!'
  refresh()
@@ -83,44 +93,6 @@ async function newMatch(config){
  $('die').textContent='–';message.textContent='Everyone starts on 1. Reach 100 with an exact roll.'
  await save();refresh()
 }
-function showFields(){
- $('range').hidden=$('mode').value==='Classic'
- $('range').style.display=$('range').hidden?'none':'flex'
- Array.from($('seats').children).forEach((e,i)=>e.style.display=i<+$('count').value?'flex':'none')
-}
-function settings(){
- if(busy||!ready)return
- clearTimeout(timer)
- const c=state.config
- for(const k of ['mode','difficulty'])$(k).value=c[k]
- $('count').value=c.seats.length;$('reroll').checked=c.reroll
- for(const k of ['snakes','ladders'])$(k).value=c[k].map(pair=>pair.join('-')).join(', ')
- $('seats').replaceChildren(...names.map((name,i)=>{
-  const el=document.createElement('label')
-  el.innerHTML=name+'<select><option value="human">Human</option><option value="easy">CPU · Easy</option><option value="normal">CPU · Normal</option><option value="hard">CPU · Hard</option></select>'
-  el.lastChild.value=c.seats[i]??'human'
-  const style=document.createElement('select');style.className='kit';style.setAttribute('aria-label',name+' equipment')
-  for(const item of liveries)style.add(new Option(item))
-  style.selectedIndex=kit(i)
-  const color=document.createElement('input');color.type='color';color.value=dye(i);color.setAttribute('aria-label',name+' cloth')
-  el.append(style,color);return el
- }))
- $('problem').textContent='';showFields();dialog.showModal()
-}
-$('begin').onclick=async()=>{
- const routes=k=>$(k).value.split(',').map(x=>x.split('-').map(Number))
- const c={mode:$('mode').value,difficulty:$('difficulty').value,reroll:$('reroll').checked,
- seats:Array.from($('seats').querySelectorAll('select:not(.kit)')).slice(0,+$('count').value).map(e=>e.value),
- dyes:Array.from(document.querySelectorAll('#seats input'),e=>e.value),kits:Array.from(document.querySelectorAll('#seats .kit'),e=>e.selectedIndex),
- snakes:routes('snakes'),ladders:routes('ladders')}
- try{
-  if(!c.snakes.some(([a,b])=>a===84&&b===40)||!c.ladders.some(([a,b])=>a===55&&b===83))throw Error()
-  await newMatch(c)
- }catch{$('problem').textContent='Check the routes. Use unique starts, ascending ladders and descending snakes. Keep 55-83 and 84-40.'}
-}
-$('mode').onchange=$('count').onchange=showFields
-$('setup').onclick=settings;$('cancel').onclick=()=>dialog.close()
-$('restart').onclick=()=>newMatch(state.config)
 dialog.onclose=controls
 button.onclick=()=>playTurn();$('redo').onclick=()=>playTurn(true)
 async function boot(){

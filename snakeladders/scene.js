@@ -17,7 +17,7 @@ function project(x,y,z=0){
 function paint(now){
  let transform=null;const loc=location3(pos),idle=144+19*Math.sin(now*.0018)
  let a=169,b=idle,x=loc[0]+1.6,y=loc[1]-3.32,z=loc[2]+.009*Math.sin(now*.004),turnAngle=0,reach=0
- if(pos===83){a=124;x=y=z=0}
+ if(pos===83&&(action==='idle'||action==='roam')){a=124;x=y=z=0}
  if(action==='walk'){
   const A=location3(origin),B=location3(target),q=ease(u)
   const X=mix(A[0],B[0],q),Y=mix(A[1],B[1],q)
@@ -29,30 +29,24 @@ function paint(now){
  }else if(action==='climb'){
   transform=rails[state.config.ladders.indexOf(route)];a=1+118*u;x=y=z=0;b=105+u*40
  }else if(action==='strike'){
-  a=169+59*u;b=a
-  const pull=1-ease(limit((a-204)/24))
-  x=(loc[0]+1.6)*pull;y=(loc[1]-3.32)*pull;z=loc[2]*pull
-  reach=ease(limit((a-174)/30))*(1-ease(limit((a-206)/20)))
- }else if(action==='slide'){
-  a=228+96*u;b=228+96*u;x=y=z=0
+  a=169+29*limit(u*2)
+  z+=.14*ease(limit((u-.31)*5))
+ }else if(action==='swallow'&&u>=.83){
+  const [tx,ty,tz]=location3(route[1]),q=limit((u-.83)/.17)
+  x=tx+1.6;y=ty-3.32;z=tz+.38*Math.sin(q*Math.PI)
  }
- if(action==='strike'||action==='slide'){
-  const path=paths[state.config.snakes.indexOf(route)]
-  if(!path.original){
-   const f=limit((a-204)/24),slide=limit((a-228)/72)
-   const t=25.65*(1-slide*slide*(2.6-1.6*slide))/29
-   const src=spineAt(t),dest=path.line(t)
-   const h=ease(f)
-   x=(loc[0]+1.6)*(1-h)+(dest[0]-src[0])*h
-   y=(loc[1]-3.32)*(1-h)+(dest[1]-src[1])*h
-   z=loc[2]*(1-h)-.22*(1-path.size)*h*(1-ease(limit((a-300)/24)))
-  }
- }
+ paths=state.config.snakes.map((_,i)=>snakePose(i,now))
  g.clearRect(0,0,W,H)
  g.save();if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
+ for(const path of paths)castShadow(path)
  const radius=Rules.radius(state.config)
  for(const [head] of state.config.snakes)for(let j=Math.max(1,head-radius);j<=Math.min(99,head+radius);j++){
   const [px,py]=project(...location3(j))
+  if(paths.some(p=>p.head===head&&p.alert>.1)){
+   const heat=g.createRadialGradient(px,py,4,px,py,42)
+   heat.addColorStop(0,'rgba(255,68,0,'+(.37+.19*Math.sin(now*.007))+')')
+   heat.addColorStop(1,'rgba(255,80,0,0)');g.fillStyle=heat;g.fillRect(px-42,py-42,84,84)
+  }
   g.beginPath();g.ellipse(px,py,28,24,0,0,7);g.strokeStyle=j===head?'#ffd290':'#ac2416';g.lineWidth=3;g.stroke()
  }
  if(action==='idle'){

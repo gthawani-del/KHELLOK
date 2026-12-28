@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 10
+# Kingdom of the Cobras · Phase 11
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -37,26 +37,40 @@ With rerolls off, no decisions affect fair dice. No bonus rolls or weighted dice
   choices and Extreme strikes on the server. Atomically store snapshot and
   events, reject stale revisions and return prior results for duplicate commands.
   Do not accept client-selected dice or winners. No backend credentials belong here.
-- renderer.js skins the reduced mesh from rig.gz and rasterizes triangles on
-  the CPU. pieces.js fits the same 3D cobra, ladder and warrior assets to every
-  route and seat. A shared depth buffer caches the ladders and grounded bodies.
-  Hood, head, tongue and character poses are sampled in real time. The sandstone
-  board and scenery remain a fixed camera image. Contact poses are authored.
+- renderer.js skins the reduced player mesh from rig.gz and rasterizes triangles
+  with a software depth buffer. The static environment is a pre-rendered image.
   Tap the board between turns to zoom. Rolling restores the whole board.
+- cobra.js sweeps a tapered section along a raised curve in board space.
+  The curve drives the body, projected shadow and swallow wave. Procedural
+  scale relief, gold spectacle markings, a flaring hood, independently moving
+  jaws, fangs and tongue are drawn each frame. Approaching within three numbers
+  raises alertness. Only a resolved landing can trigger a bite. Contact and
+  swallowing are authored effects rather than rigid-body simulation.
 
 ## Customisation
 
-New game lets each seat choose control type, cloth colour and equipment.
-Warrior is the plain Rajput. Shield guard adds a back shield and silver trim.
-Royal guard adds the shield and a gold turban ornament. All share one base
-body and face. Seat names remain Ruby, Azure, Gold and Jade regardless of dye.
-Changes apply when starting a new match. Restart reuses the current configuration.
-Saved appearances are optional fields so Phase 9 saves can still be loaded.
+New game offers Rajput, Sentinel and Maharaja from a shared skeleton with
+distinct accessories. Mix Silk, Obsidian, Ivory or Temple Gold with a cloth
+colour and Warrior, Shield guard or Royal guard equipment. The save stores
+each seat's choices. Ruby, Azure, Gold and Jade are fixed seat names.
+Changes apply to new matches. Restart reuses the original board and outfits.
 
-Snakes stay on their numbered routes for the whole match. The four default
-scale finishes are assigned in list order. The heads can strike adjacent
-squares in Adventure without changing their home squares. Snake materials
-are defined in renderer.js and are not a player setting.
+## Roaming and data
+
+Classic positions are fixed. New Adventure boards offer roaming every 1–5
+complete rounds. One eligible head at a time moves within two numbers of its
+home on the same row. The tail stays fixed. The 84→40 landmark never moves.
+The forecast appears before a scheduled move. Occupation of the new bite
+zone cancels the move. Moving a snake never causes an immediate bite.
+Original Phase 10 saves migrate with fixed routes.
+
+Use New game → JSON controls to export a starting preset, apply a JSON preset
+to the draft or download it. Validate against board.schema.json and run
+Rules.create for gameplay checks. The built-in setup requires 55→83 and
+84→40. Rules.initialConfig returns home routes for restart and preset export.
+A live save includes current routes, homeSnakes, revision, pending roll and
+match version. The schema describes a board preset, not the live save.
+The database adapter is not connected. Saves remain in one local browser slot.
 
 ## Tests
 
@@ -68,3 +82,5 @@ automatically. The latter checks local saves, reload and 4-seat rotation.
 Video files and captures are local test output only.
 
 Run python pieces_test.py to sample all stock route poses in both modes and check appearance persistence.
+
+python cobra_test.py records a controlled 83→84 close-up with a fixed die of one. It is separate from the two random full matches.

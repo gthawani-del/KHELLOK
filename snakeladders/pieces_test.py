@@ -14,7 +14,7 @@ with sync_playwright() as p:
    const config={...state.config,mode,difficulty:'Medium'}
    state=Rules.create(config);refresh();busy=true
    const bounds=[]
-   for(const [kind,actions] of [['snakes',['strike','slide']],['ladders',['climb']]]){
+   for(const [kind,actions] of [['snakes',['strike','swallow']],['ladders',['climb']]]){
     for(const pair of state.config[kind]){
      route=pair;pos=pair[0]-(mode==='Adventure'&&kind==='snakes'?1:0)
      const test=Rules.create(config);test.players[0].square=pos-1

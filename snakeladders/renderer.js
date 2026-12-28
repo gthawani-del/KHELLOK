@@ -16,7 +16,7 @@ function sample(frame,start,end){
  const u=Math.min(107.99,Math.max(0,(frame-1)/3)),i=u|0,t=u-i,a=model.poses[i],b=model.poses[i+1]
  for(let j=start*12;j<end*12;j++)M[j]=(a[j]+t*(b[j]-a[j]))*.0001
 }
-function tri(v,a,b,c,col){
+function tri(v,a,b,c,col,tex=null){
  const x=v[a],y=v[a+1],ax=v[b]-x,ay=v[b+1]-y,bx=v[c]-x,by=v[c+1]-y,D=ax*by-ay*bx
  if(Math.abs(D)<.08)return
  const l=Math.max(0,Math.ceil(Math.min(x,v[b],v[c]))),r=Math.min(W-1,Math.floor(Math.max(x,v[b],v[c]))),t=Math.max(0,Math.ceil(Math.min(y,v[b+1],v[c+1]))),h=Math.min(H-1,Math.floor(Math.max(y,v[b+1],v[c+1])))
@@ -31,11 +31,26 @@ function tri(v,a,b,c,col){
   let e=((i-x)*by-(j-y)*bx)/D,f=(ax*(j-y)-ay*(i-x))/D
   if(e<0||f<0||e+f>1)continue
   const k=j*W+i,z=v[a+2]+e*(v[b+2]-v[a+2])+f*(v[c+2]-v[a+2])
-  if(z<depth[k]){depth[k]=z;rgba[k]=color}
+  if(z<depth[k]){
+    depth[k]=z
+    if(!tex){rgba[k]=color;continue}
+    const uv=tex.coords
+    const U=uv[a]+e*(uv[b]-uv[a])+f*(uv[c]-uv[a]),V=uv[a+1]+e*(uv[b+1]-uv[a+1])+f*(uv[c+1]-uv[a+1])
+    const amp=tex.bump[((V*32)&63)*32+((U*32)&31)]
+    const brightness=light*(1+.76*(amp-1))
+    let pigment=col
+    if(tex.hood){
+     const d=Math.hypot((Math.abs(U-12)-4.65)/2.6,(V-7.6)/1.94)
+     if(d<.66)pigment=tex.black
+     else if(d<1.09||Math.abs(U-12)<2.7&&Math.abs(V-7.65)<.46)pigment=tex.gold
+    }
+    const gloss=Math.max(0,amp-1.19)*57
+    rgba[k]=0xff000000|Math.min(255,pigment[0]*brightness+gloss)|Math.min(255,pigment[1]*brightness+gloss)<<8|Math.min(255,pigment[2]*brightness+gloss)<<16
+   }
  }
 }
 const basePixels=new Uint32Array(W*H),baseDepth=new Float32Array(W*H)
-let cachedConfig,extras,hoodParts,groundParts,paths,rails
+let cachedConfig,extras,paths,rails
 function skin([v,f,p,o],indices){
  for(let k=0;k<(indices?indices.length:v.length/6);k++){
   const i=indices?indices[k]:6*k,x=v[i],y=v[i+1],z=v[i+2],b=v[i+3],c=v[i+4],t=v[i+5]
@@ -55,28 +70,9 @@ function vertex(o,i,x,y,z){
 function mesh(o,f,p){
  for(let i=0;i<f.length;i+=4)tri(o,f[i],f[i+1],f[i+2],p[f[i+3]])
 }
-function serpents(parts,path){
- for(const {part,fs,idx,ts} of parts){
-  skin(part,idx)
-  const o=part[3]
-  for(const i of idx){
-   const x=o[i+3],y=o[i+4],z=o[i+5]
-   if(path.original)vertex(o,i,x,y,z)
-   else{
-    const xyz=path.fit(x,y,z,ts[i/6])
-    vertex(o,i,xyz[0],xyz[1],xyz[2])
-   }
-  }
-  mesh(o,fs,path.palette)
- }
-}
 function prepare(){
  extras=regalia()
  const c=state.config
- paths=c.snakes.map(([a,b],k)=>{
-  const color=([[1.28,.92,.69],[.70,1.34,1.23],[1.18,1.10,1],[1.54,1.33,.83]])[k%4]
-  return {...snakeMap([a,b]),original:a===84,palette:model.parts[15][2].map((v,i)=>i>8?v:v.map((x,j)=>x*color[j]))}
- })
  rails=c.ladders.map(ladderMap)
  rgba.fill(0);depth.fill(Infinity)
  for(const map of rails)for(const [v,f,p,o] of model.parts.slice(18)){
@@ -85,36 +81,18 @@ function prepare(){
   }
   mesh(o,f,p)
  }
- sample(118,split,model.bones.length-1)
- groundParts=[];hoodParts=[]
- for(const part of model.parts.slice(15,18)){
-  const [v,f,p,o]=part;skin(part)
-  const ts=[]
-  for(let i=0;i<v.length;i+=6)ts.push(v[i+3]>=hood*12?1:nearest(o[i+3],o[i+4]))
-  const low=[],high=[]
-  for(let i=0;i<f.length;i+=4){
-   const set=Math.max(v[f[i]+3],v[f[i+1]+3],v[f[i+2]+3])>=12*(hood-2)?high:low
-   set.push(f[i],f[i+1],f[i+2],f[i+3])
-  }
-  for(const fs of [low,high]){
-   if(!fs.length)continue
-   const idx=Array.from(new Set(fs.filter((_,i)=>i%4!==3)))
-   ;(fs===low?groundParts:hoodParts).push({part,idx,fs,ts})
-  }
- }
- for(const path of paths)serpents(groundParts,path)
  basePixels.set(rgba);baseDepth.set(depth);cachedConfig=c
 }
 function warrior(seat,frame,offset,angle,scale,transform){
  sample(frame,0,split)
- const C=Math.cos(angle),S=Math.sin(angle),palette=wardrobe(seat)
- for(const part of model.parts.slice(0,15).concat(extras[kit(seat)])){
+ const C=Math.cos(angle),S=Math.sin(angle),palette=characterPalette(seat)
+ for(const part of model.parts.slice(0,15).concat(extras[kit(seat)],costume(seat))){
   skin(part)
   const [v,f,p,o]=part
   for(let i=0;i<v.length;i+=6){
    let x=o[i+3],y=o[i+4],z=o[i+5]
    if(transform)[x,y,z]=transform(x,y,z,true)
-   vertex(o,i,scale*(C*x-S*y)+offset[0],scale*(S*x+C*y)+offset[1],scale*z+offset[2])
+   vertex(o,i,scale*(C*x-S*y)+offset[0],scale*(S*x+C*y)+offset[1],scale*z*characterScale(seat)+offset[2])
   }
   mesh(o,f,p.length===19?palette:p)
  }
@@ -123,24 +101,13 @@ function render(now,frame,snake,offset,angle,reach,transform){
  const c=state.config
  if(c!==cachedConfig)prepare()
  rgba.set(basePixels);depth.set(baseDepth)
- for(let k=0;k<paths.length;k++){
-  const path=paths[k],attacking=(action==='strike'||action==='slide')&&route===c.snakes[k]
-  sample(attacking?snake:141+32*Math.sin(now*.0017+k*2.1),split,model.bones.length-1)
-  if(attacking){
-   const [x,y,z]=location3(pos),[a,b]=path.line(1)
-   for(let j=hood;j<model.bones.length-1;j++){
-    const w=Math.min(1,(j-hood+1)/(neck-hood+1))*reach
-    M[j*12+3]+=(path.original?x+1.6:(x-a)/path.size+.37)*w
-    M[j*12+7]+=(path.original?y-3.32:(y-b)/path.size+.74)*w
-    M[j*12+11]+=(z+1-path.size)*w
-   }
-  }
-  serpents(hoodParts,path)
- }
+ for(const path of paths)cobra(path,now)
  for(let i=0;i<state.players.length;i++){
   const active=i===state.active,n=active?pos:state.players[i].square
   const group=state.players.map((p,j)=>(j===state.active?pos:p.square)===n?j:-1).filter(j=>j>=0)
   const count=group.length,m=group.indexOf(i),packed=count>1&&(!active||action==='idle')
+  if(active&&action==='strike'&&u>.54)continue
+  if(active&&action==='swallow'&&u<.83)continue
   if(active&&!packed)warrior(i,frame,offset,angle,1,transform)
   else{
    const [x,y,z]=location3(n),s=packed?(count>2?.59:.74):.89

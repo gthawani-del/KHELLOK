@@ -19,6 +19,8 @@ def match(b,mode):
  t.click('#setup');t.select_option('#mode',mode)
  if mode=='Adventure':
   t.select_option('#difficulty','Medium')
+  t.locator('#appearance .character').first.select_option(label='Maharaja')
+  t.locator('#appearance .skin').first.select_option(label='Temple Gold')
   t.locator('#seats .kit').first.select_option(label='Royal guard')
   t.locator('#seats input').first.fill('#ba49db')
   t.locator('#seats input').nth(1).fill('#11ae92')
@@ -36,7 +38,7 @@ def match(b,mode):
   s=t.evaluate('state')
   assert s['revision']==i+1
   turns.append(s['last'])
-  print(mode,i+1,s['last'],flush=True)
+  print(mode,i+1,s['last'],s['config']['snakes'],flush=True)
  assert s['players'][s['winner']]['square']==100 and s['last']['from']+s['last']['die']==100
  assert t.evaluate('document.querySelectorAll("video").length===0')
  t.wait_for_timeout(2200)

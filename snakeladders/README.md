@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12C
+# Kingdom of the Cobras · Phase 12D
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -88,3 +88,19 @@ Video files and captures are local test output only.
 Run python pieces_test.py to sample all stock route poses in both modes and check appearance persistence.
 
 python cobra_test.py records a controlled 83→84 encounter in both camera views with a fixed die of one. It is separate from the two random full matches.
+
+## Phase 12D sculpt
+
+Run python bake.py with NumPy and SciPy to build sculpt.gz. Keep this file
+alongside rig.gz when serving the game. The offline build embeds both.
+The sculpt is generated from profiles, orbital recesses, a supraocular ridge,
+nasal forms and a folded hood. The CPU baker generates three 256×256 maps
+with RGB, tangent normal XY, roughness, ambient occlusion and height packed
+into eight bytes per texel. The renderer uses the first seven channels and
+a GGX highlight approximation. Height supports offline sculpt inspection.
+The body remains a deformable sweep. Eye, jaw and tongue animation remains live.
+
+For the separate head and hood study, run python study.py then
+blender -b -t 4 -P study_blender.py. This exports an editable Blender
+study using dense displaced surfaces. Edit bake.py to regenerate the game
+meshes. Blender edits do not automatically transfer to the game.

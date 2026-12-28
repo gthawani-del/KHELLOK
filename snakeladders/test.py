@@ -11,7 +11,7 @@ def page(b,record=False):
  t.on('pageerror',lambda e:print('ERROR',e,flush=True))
  t.route('https://board.test/**',lambda r:r.fulfill(path=r.request.url.split('/')[-1]))
  t.goto('https://board.test/index.html')
- t.wait_for_function('ready&&rendered>0',timeout=8000)
+ t.wait_for_function('ready&&rendered>0',timeout=20000)
  return t
 def match(b,mode):
  t=page(b,True)

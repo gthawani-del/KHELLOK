@@ -96,6 +96,7 @@ async function newMatch(config){
 dialog.onclose=controls
 button.onclick=()=>playTurn();$('redo').onclick=()=>playTurn(true)
 async function boot(){
+ await loadCobra()
  const r=await fetch('rig.gz'),bytes=await r.arrayBuffer(),stream=new Blob([bytes]).stream()
  init(await new Response(new Uint8Array(bytes)[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream).json())
  let saved

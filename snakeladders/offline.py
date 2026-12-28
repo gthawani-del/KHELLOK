@@ -6,4 +6,5 @@ s=Path('index.html').read_text()
 for f in ['rules','storage','renderer','pieces','characters','cobra','scene','app','settings']:
  s=s.replace('<script src="'+f+'.js"></script>','<script>\n'+Path(f+'.js').read_text()+'\n</script>')
 s=s.replace('board.webp',uri('board.webp','image/webp')).replace('rig.gz',uri('rig.gz','application/octet-stream'))
-Path('Cobras-Phase12C.html').write_text(s)
+s=s.replace('sculpt.gz',uri('sculpt.gz','application/octet-stream'))
+Path('Cobras-Phase12D.html').write_text(s)

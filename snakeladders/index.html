@@ -1,192 +1,23 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Kingdom of the Cobras</title>
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kingdom of the Cobras · Khellok</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#ffefd3;background:radial-gradient(ellipse at top,#17382f,#081713 68%);font:15px system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(96vw,76vh,750px);padding:12px 0}header,nav,footer,section{display:flex;align-items:center;justify-content:space-between;gap:6px}header{margin-bottom:12px}h1{font:normal clamp(20px,5vw,34px) Georgia;margin:4px 0}small{color:#deb979;letter-spacing:3px;font-size:10px}button,select{background:#18352c;border:1px solid #94774a;border-radius:9px;color:inherit;font:bold 13px system-ui;padding:11px 9px;cursor:pointer}button:disabled,select:disabled{cursor:default;opacity:.66}nav>*{flex:1;min-width:0}figure{margin:12px 0;position:relative;aspect-ratio:9/8;overflow:hidden;border-radius:12px;outline:1px solid #b08d54;background:center/cover url(board.webp)}canvas{position:absolute;width:100%;top:0;left:0;pointer-events:none}section{background:#05120eb0;border:1px solid #ffffff24;border-radius:12px;padding:12px}b{font:26px Georgia;color:#ffd799;display:block}#roll{background:linear-gradient(#ffdb8f,#d69845);color:#291609;font-size:16px;min-width:43%;height:57px}p{min-height:42px;margin:12px 3px 4px;line-height:1.4}footer{font-size:12px;color:#b6c8b9}#die{font:36px Georgia;color:#ffda94}#level[hidden]{display:none}
-@media(min-width:600px){body,button,select{font-size:19px}footer,small{font-size:14px}#roll{font-size:22px}p{min-height:55px}}
-figure{cursor:zoom-in;touch-action:manipulation}figure.zoom{cursor:zoom-out}
+*{box-sizing:border-box}body{margin:0;color:#fff0d5;background:radial-gradient(ellipse at top,#204033,#071812 70%);font:15px system-ui;min-height:100svh;display:grid;place-items:center}main{width:min(95vw,76vh,760px);padding:12px 0}header,section,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font:normal clamp(20px,5vw,34px) Georgia;margin:5px 0}small{font-size:11px;letter-spacing:2px;color:#edc486}button,select,input{font:600 14px system-ui;padding:11px;border:1px solid #82633c;color:inherit;border-radius:9px;background:#18362e;cursor:pointer}button:disabled{opacity:.65;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid #fde1a6}figure{position:relative;margin:12px 0;border-radius:14px;overflow:hidden;outline:1px solid #b28c51;background:center/cover url(board.webp);aspect-ratio:9/8;cursor:zoom-in}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}nav{margin-top:8px;gap:5px}.seat{border-radius:9px;background:#091b16;flex:1;padding:7px 5px;min-width:0;text-align:center;border:1px solid transparent;font-size:13px}.active{border-color:var(--color);background:#293c2e}.seat b{font:24px Georgia;display:block}.seat span{color:var(--color)}section{padding:10px;border:1px solid #b98b504d;border-radius:12px;background:#04100eb0}#die{font:28px Georgia;color:#ffdc96}#roll,#begin{background:linear-gradient(#ffdc95,#d59643);color:#2c1707;font-size:17px;min-width:36%;height:52px}#msg{min-height:42px;margin:10px 2px 2px;line-height:1.4}footer{font-size:12px;color:#bdd1bd}dialog{background:#122922;border:1px solid #967545;color:#ffefd5;border-radius:15px;width:min(94vw,470px)}dialog::backdrop{background:#020a08cc}label{display:flex;justify-content:space-between;align-items:center;margin:9px 0;gap:5px}details input{width:70%;min-width:0}summary{cursor:pointer;color:#ecc38a}dialog p{color:#cedecc;font-size:13px}#problem{color:#ffad8e}#match{font-weight:600}#status{color:#f9c582}#turn{font:24px Georgia;display:block}#speed{font-size:12px;padding:7px} @media(min-width:600px){body{font-size:19px}.seat,button,footer,select{font-size:16px}small{font-size:13px}#msg{min-height:56px}}@media(max-width:400px){.seat{font-size:11px}small{letter-spacing:1px}#roll{font-size:15px;padding:7px}}
 </style>
-<main><header><div><small>THE ROYAL ASCENT  ·  3D</small><h1>Kingdom of the Cobras</h1></div><button id=reset>Restart</button></header>
-<nav><select id=play aria-label="Game type"><option>Guided test</option><option>Free play</option></select><select id=mode aria-label=Mode><option>Classic</option><option>Adventure</option></select><select id=level aria-label=Difficulty hidden><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Extreme</option></select></nav>
-<figure title="Tap for a closer view"><canvas width=1080 height=960></canvas></figure>
-<section><div><small>SQUARE</small><b id=sq></b></div><div><small>TURNS</small><b id=count></b></div><span id=die>–</span><button id=roll>Roll</button></section>
-<p id=msg aria-live=polite></p><footer><span>55 ↗ 83 · 84 ↘ 40</span><span id=zone></span></footer></main>
-<script>
-const $=s=>document.getElementById(s),[play,mode,level,roll,reset,sq,count,die,msg,zone]=['play','mode','level','roll','reset','sq','count','die','msg','zone'].map($),g=document.querySelector('canvas').getContext('2d'),wait=t=>new Promise(r=>setTimeout(r,t))
-let pos,turn,busy=false,done=false
-const guided=()=>play.selectedIndex===0, radius=()=>mode.selectedIndex?[0,1,2,2][level.selectedIndex]:0
-function bite(n){return Math.abs(n-84)<=radius()&&(!(mode.selectedIndex&&level.selectedIndex===3)||Math.random()<.5)}
-// Two-bone skinning and software rasterization. All positions are in Blender world space.
-const W=1080,H=960,layer=document.createElement('canvas')
-layer.width=W;layer.height=H
-const ctx=layer.getContext('2d'),img=ctx.createImageData(W,H),rgba=new Uint32Array(img.data.buffer),depth=new Float32Array(W*H)
-let model,M,split,hood,neck,rendered=0
-function init(d){
- model=d;split=d.bones.indexOf('CSpine 0');hood=d.bones.indexOf('CHood 29');neck=d.bones.indexOf('CHead')
- M=new Float32Array(d.bones.length*12);M.set([1,0,0,0,0,1,0,0,0,0,1,0],M.length-12)
- for(const part of d.parts){
-  const [v,f,p]=part;part.push(new Float32Array(v.length))
-  for(let i=0;i<v.length;i+=6){for(let j=0;j<3;j++)v[i+j]/=4000;v[i+3]*=12;v[i+4]*=12;v[i+5]/=255}
-  for(let i=0;i<f.length;i+=4)for(let j=0;j<3;j++)f[i+j]*=6
- }
-}
-function sample(frame,start,end){
- const u=Math.min(107.99,Math.max(0,(frame-1)/3)),i=u|0,t=u-i,a=model.poses[i],b=model.poses[i+1]
- for(let j=start*12;j<end*12;j++)M[j]=(a[j]+t*(b[j]-a[j]))*.0001
-}
-function tri(v,a,b,c,col){
- const x=v[a],y=v[a+1],ax=v[b]-x,ay=v[b+1]-y,bx=v[c]-x,by=v[c+1]-y,D=ax*by-ay*bx
- if(Math.abs(D)<.08)return
- const l=Math.max(0,Math.ceil(Math.min(x,v[b],v[c]))),r=Math.min(W-1,Math.floor(Math.max(x,v[b],v[c]))),t=Math.max(0,Math.ceil(Math.min(y,v[b+1],v[c+1]))),h=Math.min(H-1,Math.floor(Math.max(y,v[b+1],v[c+1])))
- if(l>r||t>h)return
- const u=v[b+3]-v[a+3],w=v[b+4]-v[a+4],q=v[b+5]-v[a+5],s=v[c+3]-v[a+3],m=v[c+4]-v[a+4],n=v[c+5]-v[a+5]
- const nx=w*n-q*m,ny=q*s-u*n,nz=u*m-w*s
- const light=.49+.65*Math.max(0,(.55*nx-.46*ny+.69*nz)/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-18))
- const color=0xff000000|Math.min(255,col[0]*light)|Math.min(255,col[1]*light*.97)<<8|Math.min(255,col[2]*light*.91)<<16
- for(let j=t;j<=h;j++)for(let i=l;i<=r;i++){
-  let e=((i-x)*by-(j-y)*bx)/D,f=(ax*(j-y)-ay*(i-x))/D
-  if(e<0||f<0||e+f>1)continue
-  const k=j*W+i,z=v[a+2]+e*(v[b+2]-v[a+2])+f*(v[c+2]-v[a+2])
-  if(z<depth[k]){depth[k]=z;rgba[k]=color}
- }
-}
-function render(warrior,snake,dx,dy,dz,reach,offset,height,angle){
- sample(warrior,0,split);sample(snake,split,model.bones.length-1)
- // Retarget the neck chain gradually toward the actual landing square.
- for(let i=hood;i<model.bones.length-1;i++){
-  let w=Math.min(1,(i-hood+1)/(neck-hood+1))*reach
-  M[i*12+3]+=offset*w;M[i*12+11]+=height*w
- }
- const P=model.camera,C=Math.cos(angle),S=Math.sin(angle)
- rgba.fill(0);depth.fill(Infinity)
- for(const [v,f,p,o] of model.parts){
-  const human=v[3]<12*split
-  for(let i=0;i<v.length;i+=6){
-   const x=v[i],y=v[i+1],z=v[i+2],b=v[i+3],c=v[i+4],t=v[i+5]
-   for(let j=0;j<12;j+=4){
-    let k=b+j,l=c+j,A=M[k]*x+M[k+1]*y+M[k+2]*z+M[k+3]
-    o[i+3+(j>>2)]=t?A+t*(M[l]*x+M[l+1]*y+M[l+2]*z+M[l+3]-A):A
-   }
-   let X=o[i+3],Y=o[i+4],Z=o[i+5]
-   if(human){let a=X;X=C*a-S*Y+dx;Y=S*a+C*Y+dy;Z+=dz;o[i+3]=X;o[i+4]=Y;o[i+5]=Z}
-   let d=P[12]*X+P[13]*Y+P[14]*Z+P[15]
-   o[i]=540+540*(P[0]*X+P[1]*Y+P[2]*Z+P[3])/d
-   o[i+1]=540-540*(P[4]*X+P[5]*Y+P[6]*Z+P[7])/d;o[i+2]=d
-  }
-  for(let i=0;i<f.length;i+=4)tri(o,f[i],f[i+1],f[i+2],p[f[i+3]])
- }
- ctx.putImageData(img,0,0);g.shadowColor='#260c05aa';g.shadowOffsetX=-5;g.shadowOffsetY=7;g.shadowBlur=4;g.drawImage(layer,0,0);g.shadowColor='transparent';rendered++
-}
-const fig=document.querySelector('figure'),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),limit=t=>Math.max(0,Math.min(1,t))
-let action='idle',u=0,origin=0,target=0,zoom=false,last=0
-function location3(n){
- const row=Math.floor((n-1)/10),column=(n-1)%10
- if(n===83)return [-2.54,3.27,.21]
- if(n===84)return [-1.6,3.32,0]
- return [(row%2?9-column:column)-4.5,row-4.5,0]
-}
-function project(x,y,z=0){
- const p=model.camera,d=p[13]*y+p[14]*z+p[15]
- return [540+540*p[0]*x/d,540-540*(p[5]*y+p[6]*z+p[7])/d]
-}
-function paint(now){
- const loc=location3(pos),idle=144+19*Math.sin(now*.0018)
- let a=169,b=idle,x=loc[0]+1.6,y=loc[1]-3.32,z=loc[2]+.009*Math.sin(now*.004),turnAngle=0,reach=0
- if(pos===83){a=124;x=y=z=0}
- if(action==='walk'){
-  const A=location3(origin),B=location3(target),q=ease(u)
-  const X=mix(A[0],B[0],q),Y=mix(A[1],B[1],q)
-  a=143+26*u;turnAngle=Math.atan2(B[1]-A[1],B[0]-A[0])
-  const px=-2.54+.94*(.5-.5*Math.cos(Math.PI*u)),py=3.27+.05*q
-  x=X-Math.cos(turnAngle)*px+Math.sin(turnAngle)*py
-  y=Y-Math.sin(turnAngle)*px-Math.cos(turnAngle)*py
-  z=mix(A[2],B[2],q)-.21*(1-q)
- }else if(action==='climb'){
-  a=1+118*u;x=y=z=0;b=105+u*40
- }else if(action==='strike'){
-  a=169+59*u;b=a
-  const pull=1-ease(limit((a-204)/24))
-  x=(loc[0]+1.6)*pull;y=(loc[1]-3.32)*pull;z=loc[2]*pull
-  reach=ease(limit((a-174)/30))*(1-ease(limit((a-206)/20)))
- }else if(action==='slide'){
-  a=228+96*u;b=228+96*u;x=y=z=0
- }
- g.clearRect(0,0,W,H)
- for(let j=84-radius();j<=84+radius();j++){
-  const [px,py]=project(...location3(j))
-  g.beginPath();g.ellipse(px,py,32,27,0,0,7);g.strokeStyle='#ffbd6d';g.lineWidth=3;g.fillStyle='#9a201c60';g.fill();g.stroke()
- }
- if(action==='idle'){
-  const [px,py]=project(...loc);g.beginPath();g.ellipse(px,py,24,15,0,0,7);g.lineWidth=3;g.strokeStyle='#fff2ae';g.stroke()
- }
- render(a,b,x,y,z,reach,loc[0]+1.6,loc[2],turnAngle)
-}
-function loop(t){
- if(!busy&&t-last>75){paint(t);last=t}
- requestAnimationFrame(loop)
-}
-fig.onclick=()=>{
- zoom=!zoom;fig.classList.toggle('zoom',zoom)
- const [px,py]=project(...location3(pos))
- const anchor=[limit((px-180)/720)*100,limit((py-160)/640)*100].map(n=>n+'%').join(' ')
- fig.style.backgroundSize=zoom?'300% auto':'cover';fig.style.backgroundPosition=zoom?anchor:'center'
- g.canvas.style.transformOrigin=anchor;g.canvas.style.transform=zoom?'scale(3)':''
-}
-function animate(name,duration){
- action=name
- return new Promise(resolve=>{
-  const start=performance.now()
-  function tick(now){
-   u=limit((now-start)/duration);paint(now)
-   if(u<1)requestAnimationFrame(tick);else resolve()
-  }
-  requestAnimationFrame(tick)
- })
-}
-function lock(state){busy=state;for(const e of [play,mode,level,roll,reset])e.disabled=state}
-function start(){
- if(busy)return
- if(zoom)fig.click()
- level.hidden=!mode.selectedIndex;pos=guided()?54:1;turn=0;done=false;die.textContent='–'
- zone.textContent=radius()?'Danger '+(84-radius())+'–'+(84+radius())+(level.selectedIndex===3?' · 50%':''):'Danger 84 only'
- msg.textContent=guided()?'Roll one to reach the ladder. Tap the board to zoom.':'Reach 100 with an exact roll. Tap the board to zoom.'
- roll.textContent=guided()?'Roll 1':'Roll dice';sq.textContent=pos;count.textContent=turn
-}
-async function move(n){
- if(busy)return
- if(done)return start()
- if(zoom)fig.click()
- lock(true);turn++;die.textContent=n;count.textContent=turn
- try{
-  if(pos+n>100){msg.textContent='You need exactly '+(100-pos)+'. Stay on '+pos+'.';return}
-  msg.textContent='Moving '+n+' from '+pos+'.'
-  for(let i=0;i<n;i++){
-   origin=pos;target=pos+1
-   await animate('walk',n===1?950:460);sq.textContent=++pos
-  }
-  if(pos===55){
-   msg.textContent='Climbing the ladder from 55 to 83.'
-   await animate('climb',4650);sq.textContent=pos=83
-  }
-  const landed=pos
-  if(bite(landed)){
-   msg.textContent='Landed on '+pos+'. The cobra strikes!'
-   await animate('strike',2450);msg.textContent='Sliding down to square 40.'
-   await animate('slide',3900);sq.textContent=pos=40
-   msg.textContent='Bitten on '+landed+'. The warrior is now on 40.';done=guided()
-  }else if(pos===100){done=true;msg.textContent='Victory in '+turn+' turns.'}
-  else{msg.textContent=pos+' is safe.'+(guided()&&pos===83?' Take the next turn to reach 84.':'');done=guided()&&pos>=84}
-  if(done)roll.textContent='Play again'
- }finally{action='idle';lock(false);paint(performance.now())}
-}
-lock(true);msg.textContent='Preparing the board…'
-async function boot(){
- const r=await fetch('rig.gz')
- const bytes=await r.arrayBuffer()
- const stream=new Blob([bytes]).stream()
- const raw=new Uint8Array(bytes)[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream
- init(await new Response(raw).json())
- roll.onclick=()=>move(guided()?1:1+Math.floor(Math.random()*6))
- reset.onclick=play.onchange=mode.onchange=level.onchange=start
- lock(false);start();requestAnimationFrame(loop)
-}
-boot().catch(e=>{msg.textContent='Could not load the 3D models. Use the offline HTML or serve the folder over HTTP.';console.error(e)})
-</script>
+<main><header><div><small>KHELLOK &nbsp; / &nbsp; ROYAL ASCENT</small><h1>Kingdom of the Cobras</h1></div><button id="setup">New game</button></header>
+<header><span id="match"></span><select id="speed" aria-label="Animation speed"><option value="1">Normal</option><option value="3">Fast</option><option value="8">Rapid</option></select></header>
+<nav id="players" aria-label="Scoreboard"></nav>
+<figure title="Tap to zoom"><canvas width="1080" height="960"></canvas></figure>
+<section><div><small>TURN</small><b id="turn">1</b></div><span id="die">–</span><button id="redo" hidden>Reroll</button><button id="roll" disabled>Loading</button></section>
+<p role="status" id="msg">Preparing 3D pieces…</p><footer><span id="zone"></span><span id="status"></span></footer></main>
+<dialog id="settings">
+<header><h1>New match</h1><button id="cancel">Back</button></header>
+<label>Mode<select id="mode"><option>Classic</option><option>Adventure</option></select></label>
+<label id="range">Danger zone<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Extreme</option></select></label>
+<label>Players<select id="count"><option>2</option><option>3</option><option>4</option></select></label>
+<div id="seats"></div>
+<label>One optional reroll per player<input type="checkbox" id="reroll"></label>
+<p>Exact roll to 100. Six passes the turn. AI levels control when a computer spends its reroll. All seats use the same die.</p>
+<details><summary>Board routes</summary><p>Enter start-end pairs separated by commas. Keep 55-83 and 84-40 for the sculpted pieces.</p><label>Ladders<input id="ladders"></label><label>Snakes<input id="snakes"></label></details>
+<p id="problem"></p><footer><button id="restart">Restart match</button><button id="begin">Start game</button></footer></dialog>
+<script src="rules.js"></script><script src="storage.js"></script><script src="renderer.js"></script><script src="scene.js"></script><script src="app.js"></script></html>

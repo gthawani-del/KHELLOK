@@ -74,7 +74,7 @@ function tri(v,a,b,c,col){
  }
 }
 const baseDepth=new Float32Array(W*H)
-let cachedConfig,extras,paths,rails
+let railConfig,cachedConfig,extras,paths,rails
 function skin([v,f,p,o],indices){
  for(let k=0;k<(indices?indices.length:v.length/6);k++){
   const i=indices?indices[k]:6*k,x=v[i],y=v[i+1],z=v[i+2],b=v[i+3],c=v[i+4],t=v[i+5]
@@ -104,9 +104,9 @@ function mesh(o,f,p){
  for(let i=0;i<f.length;i+=4)tri(o,f[i],f[i+1],f[i+2],p[f[i+3]])
 }
 function prepare(){
- extras=regalia()
+ extras??=regalia()
  const c=state.config
- rails=c.ladders.map(ladderMap)
+ if(c!==railConfig){rails=c.ladders.map(ladderMap);railConfig=c}
  rgba.fill(0);depth.fill(Infinity)
  for(const map of rails)for(const [v,f,p,o] of model.parts.slice(18)){
   for(let i=0;i<v.length;i+=6){
@@ -220,22 +220,26 @@ function render(now,frame,snake,offset,angle,reach,transform,actor){
 }
 // The worker rasterises the same skinned mesh into a private z-buffer.
 // Only the occupied rectangle crosses the thread boundary, using transfers.
-let actorThread,actorKey,reply,parallelReady=false
+let workerLook,actorThread,actorKey,reply,parallelReady=false
 function stopActor(){
  actorThread?.terminate()
- actorThread=null;actorKey=null;parallelReady=false
+ workerLook=null;actorThread=null;actorKey=null;parallelReady=false
  if(reply){reply(null);reply=null}
 }
 function actorKernel(){
- let parts,palette,height,old
+ let rig,parts,palette,height,old
  const pool=[]
  self.onmessage=({data})=>{
   if(data.recycle){
-   if(pool.length<7)pool.push(data.recycle)
+   if(pool.length<3)pool.push(data.recycle)
    return
   }
   if(data.parts){
-   parts=data.parts;palette=data.palette;height=data.height
+   // Allocate projection scratch locally. Reuse the skinned rig across turns.
+   const allocate=([v,f,p])=>[v,f,p,new Float32Array(v.length)]
+   if(data.rig)rig=data.rig.map(allocate)
+   parts=rig.concat(data.parts.map(allocate))
+   palette=data.palette;height=data.height
    model={camera:data.camera}
    self.postMessage('ready')
    return
@@ -290,9 +294,15 @@ function prepareActor(){
     if(reply){reply(data);reply=null}
    }
   }
-  parallelReady=false;actorKey=state
-  const parts=model.parts.slice(0,15).concat(extras[kit(seat)],costume(seat))
-  actorThread.postMessage({parts,camera:model.camera,palette:characterPalette(seat),height:characterScale(seat)})
+  actorKey=state
+  const look=lookFor(seat)
+  if(workerLook===look)return
+  const geometry=part=>part.slice(0,3)
+  const rig=workerLook?null:model.parts.slice(0,15).map(geometry)
+  workerLook=look
+  parallelReady=false
+  const parts=extras[kit(seat)].concat(costume(seat)).map(geometry)
+  actorThread.postMessage({rig,parts,camera:model.camera,palette:characterPalette(seat),height:characterScale(seat)})
  }catch{stopActor()}
 }
 function actorJob(frame,offset,angle){

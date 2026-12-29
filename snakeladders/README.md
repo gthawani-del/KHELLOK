@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12I
+# Kingdom of the Cobras · Phase 12J
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -159,3 +159,18 @@ encounter. Compare with --record separately. Track individual phase and
 whole encounter results across fresh launches. Chromium failures and
 frame times under load remain open issues. Do not infer a sustained
 minimum from a successful run or from an encoded video's frame rate.
+
+## Phase 12J
+
+The worker keeps a single copy of the immutable warrior rig. A change of
+appearance sends only accessories and costume geometry. Worker-local scratch
+arrays avoid copying the main renderer's scratch buffers. The spare buffer
+pool holds at most three pairs. Camera changes return unused idle buffers.
+The roll pause retries worker preparation on each display callback.
+
+Run python endurance_test.py for 20 alternating controlled encounters in
+one Playwright tab. The benchmark starts on 83 in Classic and 82 in Medium
+Adventure, rolls one using the roll control, and checks the slide to 40.
+FPS measures intervals between completed paints. This is a rendering test,
+not 20 full games. It checks encounter, close-up and strike averages and
+the longest gap. Compare captures separately because recording adds load.

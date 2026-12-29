@@ -80,6 +80,7 @@ function loop(t){
   const idle=zoom&&parallelReady&&actorKey===state&&!state.players.some((p,i)=>i!==state.active&&p.square===pos)
   const ready=idle&&idleActor?.match===state&&idleActor.fx===focusX&&idleActor.fy===focusY&&(pos===83||Math.abs(t-idleActor.time)<34)
   const prior=ready?idleActor.actor:null
+  if(!prior)recycleActor(idleActor?.actor)
   if(!prior||pos!==83)idleActor=null
   if(idle&&!reply&&!idleActor){
    const time=t+1000/30,match=state,fx=focusX,fy=focusY
@@ -101,6 +102,8 @@ function lensCenter(){
  return blend3(loc,other,.55)
 }
 function setZoom(enabled){
+ recycleActor(idleActor?.actor)
+ idleActor=null
  zoom=enabled;fig.classList.toggle('zoom',zoom)
  const [px,py]=project(...lensCenter())
  const anchor=[limit((px-180)/720)*100,limit((py-160)/640)*100].map(n=>n+'%').join(' ')
@@ -149,7 +152,7 @@ function animate(name,duration,lead=0,nextBite=null,poses=new Map()){
    })
   }
   function tick(now){
-   if(now<start){requestAnimationFrame(tick);return}
+   if(now<start){queue();requestAnimationFrame(tick);return}
    const elapsed=limit((now-start)/duration)
    const index=Math.min(steps,Math.floor(elapsed*steps+.04))
    if(index<=shown){requestAnimationFrame(tick);return}
@@ -167,7 +170,8 @@ function animate(name,duration,lead=0,nextBite=null,poses=new Map()){
    else{closed=true;resolve()}
   }
   queue()
-  if(lead)setTimeout(queue,Math.min(lead/2,65))
+  // An idle worker response may still be in flight at the start of a roll.
+  if(lead)setTimeout(queue,Math.min(lead/2,20))
   requestAnimationFrame(tick)
  })
 }

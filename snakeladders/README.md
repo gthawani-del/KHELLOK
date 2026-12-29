@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12G
+# Kingdom of the Cobras · Phase 12H
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -137,3 +137,11 @@ python material_test.py to compare RGB, normal and material transitions
 across tile boundaries against interior samples. The browser evaluates
 a cool sky reflection alongside the warm key. A deforming oral cavity
 links the two jaw hinges, and hazard rings sit beneath the cached coils.
+
+## Phase 12H
+
+The runtime reshapes the skull and lower jaw around their common hinge,
+recesses the eyes and changes the rib flare along the neck. The sky term
+varies with viewing angle and roughness. These changes use the 12G bake.
+Run python fps.py --zoom and python fps.py --zoom --record separately
+to distinguish live frame timing from browser capture overhead.

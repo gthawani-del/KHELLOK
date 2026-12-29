@@ -124,7 +124,9 @@ function animate(name,duration,lead=0){
   let shown=-1,pendingStep=0,closed=false
   function queue(){
    if(!parallel||!parallelReady||closed||reply)return
-   pendingStep=Math.max(pendingStep,shown+1)
+   // Skip a doomed next-frame job when the worker falls behind.
+   const leadSteps=shown>=0&&pendingStep<=shown?2:1
+   pendingStep=Math.max(pendingStep,Math.min(steps,shown+leadSteps))
    if(pendingStep>steps||pendingStep>shown+6)return
    const index=pendingStep++,fraction=index/steps
    const [frame,,offset,angle]=actorPose(start,fraction,bodyPaths)

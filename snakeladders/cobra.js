@@ -27,7 +27,7 @@ function snakePose(k,now){
  const aim=blend3(pivot,[victim[0],victim[1]+.43,victim[2]+.89],lunge)
  const track=(strike||swallow?0:alert)*limit(Math.abs(victim[0]-B[0])*2)*limit(2-Math.abs(pos-head)*.5)
  const yaw=(mix((k%2?1:-1)*.61,Math.sign(victim[0]-B[0])*.82,track)+.105*Math.sin(phase*.73+.55))*(1-lunge)
- const pitch=.79+.044*Math.cos(phase*.8)-.58*lunge
+ const pitch=.62+.044*Math.cos(phase*.8)-.41*lunge
  const base=[B[0]+shift+.12,B[1]+(head>90?-.59:-.17),.55]
  const dx=base[0]-A[0],dy=base[1]-A[1],len=Math.hypot(dx,dy)||1
  function body(t){
@@ -94,10 +94,12 @@ function snakeFace(a,b,c,skin){
    const F=.044
    const r4=rim*rim*rim*rim,h3=nh*nh*nh
    // Warm sun plus a cool strip of sky reflected along the curved scales.
-   const spec=occ*(Math.min(183,935*F*a2*vis/(4*Math.PI*d*d))+38*r4*r4*rim+18*h3*h3)
+   const spec=occ*(Math.min(129,670*F*a2*vis/(4*Math.PI*d*d))+23*r4*r4*rim+11*h3*h3)
    const sky=Math.max(0,.045*nx-.16*ny+.986*nz)
    const s2=sky*sky,s4=s2*s2,s8=s4*s4,s16=s8*s8
-   const sheen=s16*s16*occ*(1-rough)*92
+   // Grazing scales reflect a wider sky band than face-on scales.
+   const edge=1-nv,edge2=edge*edge
+   const sheen=occ*(1-rough)*(56*s16*s16+24*s4+76*edge2*edge2*(.5+.5*nz))
    r=maps[tex]*diffuse+spec+sheen*.77
    gg=maps[tex+1]*diffuse*.98+spec*.94+sheen*.92
    bb=maps[tex+2]*diffuse*.94+spec*.82+sheen
@@ -171,7 +173,7 @@ function cobra(p,part="full"){
  if(part==="body")return
  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw)
  function local(x,y,z,col,U,V,value){
-  x*=1.09;y*=1.09;z*=1.12
+  x*=1.16;y*=1.12;z*=1.32
   const b=x*sy+y*cy
   put(T[0]+S*(x*cy-y*sy),T[1]+S*(b*cp+z*sp),T[2]+S*(z*cp-b*sp),col,U,V,value)
  }
@@ -184,17 +186,17 @@ function cobra(p,part="full"){
   const at=3*(Math.round(t*72)*81+Math.round(f*80))
   if(!f){
    bow=Math.sin(Math.PI*t)
-   widthScale=1+(width/.52-1)*bow
+   widthScale=(1+(width/.52-1)*bow)*(1+.095*bow-.079*Math.sin(TAU*t))
    breathDepth=.011*Math.sin(phase*.88-.5)
    drift=(.082*Math.sin(t*Math.PI+phase*.64)+.08*lunge-.062*coil)*bow
-   shade=1-.54*ease(limit((t-.76)/.21))*(1-jaw*.56)
+   shade=1-.65*ease(limit((t-.76)/.21))*(1-jaw*.56)
   }
   const x=hoodRest[at]/16000*widthScale
   const d=hoodRest[at+1]/16000+breathDepth*Math.sin(f*TAU)
   // Roll the flared ribs towards the gaze. Fold the outer edges back.
-  const m=d-.084+.028*(1-t)-.63*x*sy*t
+  const m=d-.084+.028*(1-t)-.45*x*sy*t
   const xx=mix(base[0],T[0],t)+S*(x+drift)+sy*.16*t*t
-  const yy=mix(base[1],T[1],t)-m*.72+.17*bow+.185*t*t*t
+  const yy=mix(base[1],T[1],t)-m*.72+.17*bow+.155*t*t*t
   const zz=mix(base[2],T[2],t)+m*.82-.105*bow
   put(xx,yy,zz,hide,f,t,shade)
  })
@@ -210,7 +212,7 @@ function cobra(p,part="full"){
  })
  surface(24,24,0,.35,(t,f)=>{
   const at=3*(Math.round(t*48)*49+Math.round(f*48))
-  joint(headRest[at]/17500,headRest[at+1]/16800,-headRest[at+2]/32000,lower,Math.sin(f*TAU)<0?[112,41,39]:belly,0,0,
+  joint(headRest[at]/17500,headRest[at+1]/16800,-headRest[at+2]/28500,lower,Math.sin(f*TAU)<0?[112,41,39]:belly,0,0,
     Math.sin(f*TAU)<0?.41+.50*t+.17*Math.cos(4*TAU*f):.92)
  })
  function oval(x,y,z,rx,ry,rz,col,shine=.6,angle=upper){
@@ -222,16 +224,16 @@ function cobra(p,part="full"){
  const ink=[9,7,6]
  for(const side of [-1,1]){
   // Lateral cornea, dark round pupil and reflected catchlight.
-  const x=side*.182
-  oval(x,-.258,.078,.047,.052,.044,dark)
-  oval(x+side*.011,-.271,.09,.036,.041,.034,[156,90,29],.16)
-  oval(x+side*.021,-.283,.098,.027,.031,.026,ink,.10)
-  oval(x+side*.034,-.301,.117,.008,.008,.008,[255,247,211],-1)
+  const x=side*.173
+  oval(x,-.258,.070,.044,.049,.041,dark)
+  oval(x+side*.011,-.271,.081,.036,.041,.034,[183,113,42],.26)
+  oval(x+side*.021,-.283,.088,.023,.027,.023,ink,.24)
+  oval(x+side*.034,-.297,.103,.008,.008,.008,[255,247,211],-1)
   oval(side*.11,-.439,.054,.021,.027,.012,[48,30,19])
   oval(side*.114,-.446,.061,.011,.018,.008,ink)
   if(jaw>.11)surface(10,9,0,.45,(t,f)=>{
    const r=.019*(1-t**1.5)
-   joint(side*(.103-.018*t)+r*Math.cos(f*TAU),-.391-.044*Math.sin(Math.PI*t)+.035*t+r*Math.sin(f*TAU),-.163*t*jaw,upper,bone)
+   joint(side*(.103-.009*t)+r*Math.cos(f*TAU),-.391-.044*Math.sin(Math.PI*t)+.035*t+r*Math.sin(f*TAU),-.132*t*jaw,upper,bone)
   })
  }
  // Recessed throat and flexible skin between the two jaw hinges.

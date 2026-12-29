@@ -9,7 +9,10 @@ with sync_playwright() as p:
  t.wait_for_function('parallelReady')
  print(t.evaluate("""async()=>{
   const changes=[]
-  for(const q of [.10,.36,.55,.85]){
+  for(const phase of ['strike','swallow']){
+   action=phase
+   if(phase==='swallow')setZoom(false)
+   for(const q of [.10,.36,.55,.85]){
    u=q
    const now=2400+1900*q
    paint(now)
@@ -21,6 +24,8 @@ with sync_playwright() as p:
    let count=0
    for(let i=0;i<before.length;i++)if(before[i]!==rgba[i])count++
    changes.push(count)
+   recycleActor(result)
+   }
   }
   if(changes.some(Boolean))throw Error('Changed pixels: '+changes)
   return changes

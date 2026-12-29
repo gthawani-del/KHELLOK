@@ -1,7 +1,7 @@
 // Two-bone skinning and software rasterization. All positions are in Blender world space.
 const W=1080,H=960,layer=document.createElement('canvas')
 layer.width=W;layer.height=H
-const ctx=layer.getContext('2d'),img=ctx.createImageData(W,H),rgba=new Uint32Array(img.data.buffer),depth=new Float32Array(W*H)
+const ctx=layer.getContext('2d',{willReadFrequently:true}),img=ctx.createImageData(W,H),rgba=new Uint32Array(img.data.buffer),depth=new Float32Array(W*H)
 let model,M,split,hood,neck,rendered=0
 function init(d){
  model=d;split=d.bones.indexOf('CSpine 0');hood=d.bones.indexOf('CHood 29');neck=d.bones.indexOf('CHead')
@@ -92,6 +92,15 @@ function vertex(o,i,x,y,z){
  o[i+2]=d;o[i+3]=x;o[i+4]=y;o[i+5]=z
 }
 function mesh(o,f,p){
+ // Cull whole parts outside the close-up before scanning triangles.
+ if(zoom&&o.length){
+  let flags=15
+  for(let i=0;i<o.length&&flags;i+=6){
+   const x=o[i],y=o[i+1]
+   flags&=(x<0?1:x>W-1?2:0)|(y<0?4:y>H-1?8:0)
+  }
+  if(flags)return
+ }
  for(let i=0;i<f.length;i+=4)tri(o,f[i],f[i+1],f[i+2],p[f[i+3]])
 }
 function prepare(){
@@ -128,7 +137,7 @@ const back=document.createElement('canvas')
 back.width=W;back.height=H
 const front=document.querySelector('canvas')
 front.before(back)
-const bg=back.getContext('2d')
+const bg=back.getContext('2d',{willReadFrequently:true})
 let damage=null
 let livePath,sceneKey='',left,topEdge,right,bottom
 function bounds(o,i){
@@ -219,7 +228,12 @@ function stopActor(){
 }
 function actorKernel(){
  let parts,palette,height,old
+ const pool=[]
  self.onmessage=({data})=>{
+  if(data.recycle){
+   if(pool.length<7)pool.push(data.recycle)
+   return
+  }
   if(data.parts){
    parts=data.parts;palette=data.palette;height=data.height
    model={camera:data.camera}
@@ -231,7 +245,7 @@ function actorKernel(){
    for(let j=y;j<y+h;j++)depth.fill(Infinity,j*W+x,j*W+x+w)
   }
   left=W;right=0;topEdge=H;bottom=0
-  M=data.pose;focusX=data.fx;focusY=data.fy
+  zoom=data.zoom;M=data.pose;focusX=data.fx;focusY=data.fy
   const C=Math.cos(data.angle),S=Math.sin(data.angle),offset=data.offset
   for(const part of parts){
    skin(part)
@@ -246,7 +260,11 @@ function actorKernel(){
   const x=Math.max(0,Math.floor(left)),y=Math.max(0,Math.floor(topEdge))
   const w=Math.max(0,Math.min(W,Math.ceil(right)+1)-x),h=Math.max(0,Math.min(H,Math.ceil(bottom)+1)-y)
   old=[x,y,w,h]
-  const z=new Float32Array(w*h),pixel=new Uint32Array(w*h)
+  // Reuse transferred storage after the foreground consumes a pose.
+  const capacity=Math.ceil(w*h/16384)*16384
+  const pair=pool.pop()
+  const [z,pixel]=pair&&pair[0].length>=capacity?pair:
+    [new Float32Array(capacity),new Uint32Array(capacity)]
   for(let j=0;j<h;j++){
    const start=(y+j)*W+x
    z.set(depth.subarray(start,start+w),j*w)
@@ -261,7 +279,7 @@ function prepareActor(){
  try{
   if(!actorThread){
    const source=[
-    'const W=1080,H=960,zoom=true,depth=new Float32Array(W*H).fill(Infinity),rgba=new Uint32Array(W*H);let M,focusX,focusY,model,left,right,topEdge,bottom;',
+    'let zoom=true;const W=1080,H=960,depth=new Float32Array(W*H).fill(Infinity),rgba=new Uint32Array(W*H);let M,focusX,focusY,model,left,right,topEdge,bottom;',
     skin,vertex,mesh,tri,shadeFace,bounds,'('+actorKernel.toString()+')()'
    ].join('\n')
    const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
@@ -281,9 +299,15 @@ function actorJob(frame,offset,angle){
  sample(frame,0,split)
  return new Promise(done=>{
   reply=done
-  try{actorThread.postMessage({pose:M,fx:focusX,fy:focusY,offset,angle})}
+  try{actorThread.postMessage({pose:M,zoom,fx:focusX,fy:focusY,offset,angle})}
   catch{stopActor()}
  })
+}
+function recycleActor(data){
+ if(!data||!actorThread||!parallelReady)return
+ const {z,pixel}=data
+ try{actorThread.postMessage({recycle:[z,pixel]},[z.buffer,pixel.buffer])}
+ catch{stopActor()}
 }
 function mergeActor({x,y,w,h,z,pixel}){
  left=Math.min(left,x);topEdge=Math.min(topEdge,y)

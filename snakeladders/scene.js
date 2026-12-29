@@ -1,4 +1,4 @@
-const g=front.getContext('2d')
+const g=front.getContext('2d',{willReadFrequently:true})
 const colors=['#ff8273','#80d2ff','#ffda75','#b5f5aa']
 let pos=1,busy=true,route,attacker
 const fig=document.querySelector('figure'),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),limit=t=>Math.max(0,Math.min(1,t))
@@ -14,11 +14,11 @@ function project(x,y,z=0){
  const p=model.camera,d=p[13]*y+p[14]*z+p[15]
  return [540+540*p[0]*x/d,540-540*(p[5]*y+p[6]*z+p[7])/d]
 }
-function actorPose(now,u,paths){
- let transform=null;const loc=location3(pos),idle=144+19*Math.sin(now*.0018)
+function actorPose(now,u,paths,move=action,square=pos,pair=route){
+ let transform=null;const loc=location3(square),idle=144+19*Math.sin(now*.0018)
  let a=169,b=idle,x=loc[0]+1.6,y=loc[1]-3.32,z=loc[2]+.009*Math.sin(now*.004),turnAngle=0,reach=0
- if(pos===83&&(action==='idle'||action==='roam')){a=124;x=y=z=0}
- if(action==='walk'){
+ if(square===83&&(move==='idle'||move==='roam')){a=124;x=y=z=0}
+ if(move==='walk'){
   const A=location3(origin),B=location3(target),q=ease(u)
   const X=mix(A[0],B[0],q),Y=mix(A[1],B[1],q)
   a=143+26*u;turnAngle=Math.atan2(B[1]-A[1],B[0]-A[0])
@@ -26,11 +26,11 @@ function actorPose(now,u,paths){
   x=X-Math.cos(turnAngle)*px+Math.sin(turnAngle)*py
   y=Y-Math.sin(turnAngle)*px-Math.cos(turnAngle)*py
   z=mix(A[2],B[2],q)-.21*(1-q)
- }else if(action==='climb'){
-  transform=rails[state.config.ladders.indexOf(route)];a=1+118*u;x=y=z=0;b=105+u*40
+ }else if(move==='climb'){
+  transform=rails[state.config.ladders.indexOf(pair)];a=1+118*u;x=y=z=0;b=105+u*40
  }
- if(action==='strike'||action==='swallow'){
-  const slide=action==='swallow',path=paths[state.config.snakes.indexOf(route)]
+ if(move==='strike'||move==='swallow'){
+  const slide=move==='swallow',path=paths[state.config.snakes.indexOf(pair)]
   const catchUp=slide?1:ease(limit((u-.48)/.52))
   const travel=slide?ease(u):0
   const [sx,sy,sz,r]=path.body(1-travel)
@@ -87,6 +87,7 @@ function loop(t){
    actorJob(frame,offset,angle).then(actor=>{idleActor={match,fx,fy,time,actor}})
   }
   paint(t,prior);last=t
+  if(prior&&!idleActor)recycleActor(prior)
  }
  requestAnimationFrame(loop)
 }
@@ -112,26 +113,38 @@ fig.onclick=()=>{
  paint(performance.now())
  prepareActor()
 }
-// Sample the same timeline on both threads. Keep at most six upcoming
+// Sample the same timeline on both threads. Keep at most eight upcoming
 // warrior poses in memory. A late job cannot stall the foreground.
-function animate(name,duration,lead=0){
+function animate(name,duration,lead=0,nextBite=null,poses=new Map()){
  action=name
  return new Promise(resolve=>{
   const start=performance.now()+lead
-  const parallel=zoom&&parallelReady&&actorKey===state&&(name==='walk'||name==='strike')
+  const parallel=parallelReady&&actorKey===state&&(name==='swallow'||zoom&&(name==='walk'||name==='strike'))
   const bodyPaths=parallel?state.config.snakes.map((_,i)=>snakePose(i,start)):null
-  const steps=Math.ceil(duration*.03),poses=new Map()
-  let shown=-1,pendingStep=0,closed=false
+  const steps=Math.ceil(duration*.03)
+  let shown=-1,pendingStep=poses.size,closed=false
   function queue(){
    if(!parallel||!parallelReady||closed||reply)return
-   // Skip a doomed next-frame job when the worker falls behind.
-   const leadSteps=shown>=0&&pendingStep<=shown?2:1
+   // Allow recovery time when a pose has already missed its deadline.
+   const leadSteps=shown>=0&&pendingStep<=shown?5:1
    pendingStep=Math.max(pendingStep,Math.min(steps,shown+leadSteps))
-   if(pendingStep>steps||pendingStep>shown+6)return
+   // Use spare worker time during the last step for the coming strike.
+   if(pendingStep>steps){
+    if(!nextBite||nextBite.poses.size>=6)return
+    const i=nextBite.poses.size
+    const [frame,,offset,angle]=actorPose(start,i/nextBite.steps,bodyPaths,'strike',target,nextBite.route)
+    actorJob(frame,offset,angle).then(data=>{
+     if(data&&!closed){nextBite.poses.set(i,data);queue()}
+     else recycleActor(data)
+    })
+    return
+   }
+   if(pendingStep>shown+8)return
    const index=pendingStep++,fraction=index/steps
    const [frame,,offset,angle]=actorPose(start,fraction,bodyPaths)
    actorJob(frame,offset,angle).then(data=>{
     if(!closed&&data&&index>shown)poses.set(index,data)
+    else recycleActor(data)
     queue()
    })
   }
@@ -142,10 +155,14 @@ function animate(name,duration,lead=0){
    if(index<=shown){requestAnimationFrame(tick);return}
    last=now;shown=index
    const actor=poses.get(index)
-   for(const key of poses.keys())if(key<=shown)poses.delete(key)
+   for(const [key,pose] of poses)if(key<=shown){
+    if(key!==index)recycleActor(pose)
+    poses.delete(key)
+   }
    queue()
    u=index/steps
    paint(now,actor)
+   recycleActor(actor)
    if(index<steps)requestAnimationFrame(tick)
    else{closed=true;resolve()}
   }

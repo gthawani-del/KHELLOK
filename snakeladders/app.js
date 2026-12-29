@@ -60,11 +60,13 @@ async function playTurn(replace=false){
  const pace=speed()
  const rollPause=Math.max(100,350/pace)
  const preload=zoom&&result.snake&&!result.over
+ const strikeDuration=Math.max(780,1900/pace)
+ const bite=preload&&!result.ladder?{route:result.snake,steps:Math.ceil(strikeDuration*.03),poses:new Map()}:null
  if(!preload)await wait(rollPause)
  if(result.over)await wait(Math.max(280,700/pace))
  while(pos<result.landed){
   origin=pos;target=pos+1
-  await animate('walk',Math.max(78,420/pace),preload&&pos===state.players[actor].square?rollPause:0)
+  await animate('walk',Math.max(78,420/pace),preload&&pos===state.players[actor].square?rollPause:0,target===result.landed?bite:null)
   pos++;hud()
  }
  let note=result.over?'stayed on '+pos:'reached '+pos
@@ -77,7 +79,7 @@ async function playTurn(replace=false){
  if(result.snake){
   route=result.snake
   message.textContent=name+' bitten on '+pos+' · Hold on!'
-  await animate('strike',Math.max(780,1900/pace))
+  await animate('strike',strikeDuration,0,null,bite?.poses)
   message.textContent='The cobra releases '+name+' onto its back · Sliding to '+result.end+'.'
   if(zoom)setZoom(false)
   await animate('swallow',Math.max(1060,2600/pace))

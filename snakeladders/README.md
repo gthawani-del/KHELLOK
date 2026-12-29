@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12H
+# Kingdom of the Cobras · Phase 12I
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -145,3 +145,17 @@ recesses the eyes and changes the rib flare along the neck. The sky term
 varies with viewing angle and roughness. These changes use the 12G bake.
 Run python fps.py --zoom and python fps.py --zoom --record separately
 to distinguish live frame timing from browser capture overhead.
+
+## Phase 12I
+
+The CPU renderer recycles transferred depth and color buffers, culls fully
+offscreen warrior parts at 3x and can keep the same worker for the slide.
+During the final walking step the worker may prepare up to six initial
+strike poses. Missed deadlines retain the synchronous fallback. No mesh,
+texture, shader or canvas resolution was reduced.
+
+Use python fps.py --zoom for a controlled Classic and Medium Adventure
+encounter. Compare with --record separately. Track individual phase and
+whole encounter results across fresh launches. Chromium failures and
+frame times under load remain open issues. Do not infer a sustained
+minimum from a successful run or from an encoded video's frame rate.

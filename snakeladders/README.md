@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 13
+# Kingdom of the Cobras · Phase 14
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -182,3 +182,10 @@ cobra asset with python bake.py and check the atlas with python material_test.py
 Phase 13 refines the hood ribs, scutes, labial markings, jaw and highlights.
 The CPU benchmark uses 20 controlled encounters followed by two separate
 recorded encounters. Frame timings measure completed paints in Chromium.
+
+## Phase 14
+
+Phase 14 adds paired head shields, a recessed orbit, irregular scutes and
+height-dependent contact shading. Run python bake.py then python material_test.py.
+The CPU workflow compares equal poses against the Phase 13 commit before
+running 20 alternating encounters followed by two extra recordings.

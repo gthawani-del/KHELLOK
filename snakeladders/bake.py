@@ -17,18 +17,18 @@ def form(part,u,v):
         fold=sin(pi*v)*(.154*c**4+.008*cos(55*v+5*c*c)*c*c)
         d=s*(.128+.061*v)+.083*s*s-fold+.022*np.exp(-16*x*x)
         return np.stack([x,d,v],-1)
-    knots=[[-.195,.119,.105],[-.09,.189,.154],[.052,.217,.172],[.16,.222,.155],[.255,.194,.144],[.344,.165,.118],[.445,.139,.092],[.505,.094,.060],[.529,.002,.002]]
+    knots=[[-.195,.119,.105],[-.09,.189,.154],[.052,.218,.165],[.16,.213,.154],[.255,.194,.144],[.344,.168,.119],[.445,.144,.102],[.505,.099,.068],[.529,.002,.002]]
     y,w,h=np.moveaxis(PchipInterpolator(np.linspace(0,1,len(knots)),knots)(v),-1,0)
     bump=lambda Y,S,D,H:np.exp(-((y-Y)/D)**2-((s-S)/H)**2)
     # Raised supraocular ridge, orbit, cheek muscle and nasal depression.
-    x=c*(w+.012*bump(.23,.78,.095,.16)-.024*bump(.26,.53,.065,.22)+.012*bump(.088,.34,.095,.31))
-    z=.004+h*np.where(s>=0,s**2*.33+.67*s,.04)+.011*bump(.245,.79,.08,.18)-.014*bump(.44,.57,.03,.16)
+    x=c*(w+.016*bump(.236,.79,.078,.16)-.029*bump(.258,.51,.057,.22)+.012*bump(.088,.34,.095,.31))
+    z=.004+h*np.where(s>=0,s**2*.33+.67*s,.04)+.013*bump(.241,.78,.074,.17)-.012*bump(.436,.61,.024,.15)+.006*bump(.47,.75,.033,.20)
     return np.stack([x,-y,z],-1)
 
 def scales(u,v,cols,rows):
     """Overlapping staggered keratin plates, periodic in both directions."""
     a=2*pi*u
-    X=u*cols+.09*sin(5*a+2*pi*v*3)
+    X=u*cols+.15*sin(5*a+2*pi*v*3)
     Y=v*rows+.24*sin(3*a+2*pi*v)+.11*sin(7*a-8*pi*v)
     noise=rng.random((rows,cols,3))
     relief=np.full_like(X,-10.)
@@ -39,9 +39,11 @@ def scales(u,v,cols,rows):
         x=X-.5*(row%2)
         col=np.rint(x)
         seed=noise[row.astype(int)%rows,col.astype(int)%cols]
-        dx=x-col+.08*(seed[:,:,0]-.5)
-        dy=Y-row-.36+.075*(seed[:,:,1]-.5)
-        r=(dx*(1.82+.22*dy))**2+(dy*.96)**2
+        dx=x-col+.17*(seed[:,:,0]-.5)
+        dy=Y-row-.36+.17*(seed[:,:,1]-.5)
+        # Correlate taper and skew within each scale, preserving UV seams.
+        dx+=dy*.15*(seed[:,:,0]-.5)
+        r=(dx*(1.72+.21*seed[:,:,1]+.23*dy))**2+(dy*(.90+.12*seed[:,:,0]))**2
         ridge=np.exp(-55*dx**2)
         height=1-r+.1*ridge+.32*dy
         take=height>relief
@@ -79,24 +81,41 @@ def bake(part,N=256):
         rgb*=(.79+.13*tone+.7*rim-.30*clip((.72-ring)*5))[...,None]
         marks=(tone>.88)&(v>.34)&(abs(X)>.19)
         rgb[marks]*=[1.45,1.64,1.78]
-        ribs=23*v+.38*ratio**2+.04*sin(19*X+4*v)+.067*sin(28*v)
+        # A continuous warp keeps the scutes joined as their pitch changes.
+        ribs=22*v+.55*sin(pi*v)+.17*sin(22*v)+.061*sin(63*v)
+        ribs+=.31*ratio**2+.053*sin(19*X+4*v)+.32*X*sin(37*v)
         f=ribs%1
         plate=(.87+.14*f-.36*(1-f)**6)*(1-.24*ratio**2)
         collar=clip((v-.266+.013*cos(X*37))*100)*clip((.378-v)*86)
         plate*=1-.68*collar
-        plate*=1+.034*grain+.035*cos(113*X+sin(v*22))+.035*sin(34*v)
+        plate*=1+.063*sin(2.38*np.floor(ribs))+.034*grain+.035*cos(113*X+sin(v*22))+.035*sin(34*v)
         rgb[chest]=plate[chest,None]*[214,167,111]
-        relief[chest]=(.20+.51*f**.65-.12*(1-f)**5)[chest]
+        relief[chest]=(.19+.49*f**.56-.12*(1-f)**5+.035*cos(72*X+12*v))[chest]
         rough[chest]=(.61-.065*f+.027*grain)[chest]
     else:
-        # Broader smooth shields on the skull, segmented ivory labials.
+        # Paired parietal, supraocular, prefrontal and internasal shields.
+        # Work across the top of the skull, leaving the smaller temporal scales.
+        across=abs(cos(a))+.014*sin(37*v+cos(a)*4)
+        centres=[(.24,.25),(.63,.28),(.0,.477),(.55,.485),
+                 (.27,.65),(.68,.66),(.22,.79),(.61,.82),(.0,.94)]
+        dist=np.stack([((across-x)*1.8)**2+((v-y)*4.25)**2 for x,y in centres])
+        near=np.partition(dist,1,axis=0)
+        seam=clip(6*(near[1]-near[0]))
+        seam=np.minimum(seam,np.where(np.isin(dist.argmin(0),[0,4,6]),clip(across*26),1))
+        cap=clip((sin(a)-.58)*6)*clip((v-.14)*12)
+        crown=(.79+.09*cos(29*v+3*across)+.052*grain)*(.6+.4*seam)
+        rgb=rgb*(1-cap[...,None])+(cap*crown)[...,None]*[101,66,40]
+        rough=rough*(1-cap)+cap*(.355+.105*(1-seam)+.022*grain)
+        relief=relief*(1-cap)+cap*(.16+.39*seam+.15*clip(1-near[0]))
+        # Taper the cheek stripe into the eye and break the lip seams.
         lip=(sin(a)>=0)&(sin(a)<.48)
-        labial=v*8.4+.20*sin(a)+.10*sin(21*v)
+        labial=v*8.1+.19*sin(a)+.13*sin(17*v)+.06*cos(33*v)
         line=clip(abs(labial%1-.5)*13-5.32)
         blotch=clip((sin(a)-.13)*3)*clip((cos(2*pi*labial+2.1)+.32)*2)
         amber=(.86+.14*tone-.52*line-.31*blotch+.044*grain)
         rgb[lip]=amber[lip,None]*[207,162,106]
-        rgb[(sin(a)>.47)&(sin(a)<.72)&(v<.58)]*=.38
+        stripe=clip((.135-abs(sin(a)-.58-.063*sin(7*v)))*19)*clip((.56-v)*14)
+        rgb*=(1-.57*stripe)[...,None]
         rgb[sin(a)<0]=[90,31,26]
         rough[lip]=.49
         rough[sin(a)<0]=.39

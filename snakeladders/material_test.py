@@ -24,4 +24,11 @@ assert belly[:,:,5].mean()>135, 'Ventral scutes are too glossy'
 assert belly[:,:,5].std()>3, 'Uniform ventral roughness'
 assert belly[:,:,5].mean()>side[:,:,5].mean()
 assert belly[:,:,0].mean()>side[:,:,0].mean()*1.45
+# Check variable scute spacing at the centre of the throat.
+def valleys(line):
+    return np.flatnonzero((line[1:-1]<line[:-2]) & (line[1:-1]<=line[2:]))+1
+centres=valleys(hood[:,64,7])
+spacing=np.diff(centres)
+print('Throat pitches',spacing)
+assert len(centres)>=18 and spacing.std()>1.0, 'Uniform throat spacing'
 print('Atlas checks passed')

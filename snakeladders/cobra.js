@@ -189,7 +189,7 @@ function cobra(p,part="full"){
    widthScale=(1+(width/.52-1)*bow)*(1+.084*bow-.037*Math.sin(TAU*t))
    breathDepth=.011*Math.sin(phase*.88-.5)
    drift=(.053*Math.sin(t*Math.PI+phase*.64-.24*(1-t))+.08*lunge-.062*coil)*bow
-   shade=1-.59*ease(limit((t-.70)/.27))*(1-jaw*.56)
+   shade=1-.67*ease(limit((t-.69)/.26))*(1-jaw*.56)
   }
   const x=hoodRest[at]/16000*widthScale
   const d=hoodRest[at+1]/16000+breathDepth*Math.sin(f*TAU)
@@ -224,13 +224,13 @@ function cobra(p,part="full"){
  const ink=[9,7,6]
  for(const side of [-1,1]){
   // Lateral cornea, dark round pupil and reflected catchlight.
-  const x=side*.173
-  oval(x,-.258,.070,.044,.049,.041,dark)
-  oval(x+side*.011,-.271,.081,.036,.041,.034,[151,86,31],.21)
-  oval(x+side*.021,-.283,.088,.025,.029,.025,ink,.11)
-  oval(x+side*.034,-.296,.104,.006,.006,.006,[255,247,225],-1)
-  oval(side*.11,-.439,.054,.021,.027,.012,[48,30,19])
-  oval(side*.114,-.446,.061,.011,.018,.008,ink)
+  const x=side*.169
+  oval(x,-.258,.070,.041,.046,.038,dark)
+  oval(x+side*.011,-.269,.080,.034,.037,.032,[166,102,43],.21)
+  oval(x+side*.021,-.280,.086,.022,.026,.022,ink,.11)
+  oval(x+side*.034,-.292,.101,.005,.006,.005,[255,247,225],-1)
+  oval(side*.108,-.435,.059,.021,.024,.012,[48,30,19])
+  oval(side*.113,-.443,.066,.010,.015,.008,ink)
   if(jaw>.11)surface(10,9,0,.45,(t,f)=>{
    const r=.017*(1-t**1.3)
    joint(side*(.103-.009*t)+r*Math.cos(f*TAU),-.391-.044*Math.sin(Math.PI*t)+.035*t+r*Math.sin(f*TAU),-.116*t*jaw,upper,bone)
@@ -275,8 +275,12 @@ function castShadow(p,bodyOnly=false){
  g.lineCap='round';g.lineJoin='round'
  // Filled tapered ribbons avoid overlapping stamps at the bends.
  const points=Array.from({length:61},(_,i)=>p.body(i/60))
- for(const [offset,width,alpha] of [[1,1.64,.045],[1,1.42,.075],[1,1.24,.11],[1,1.05,.17],[.16,1.08,.27]]){
-  const line=points.map(([x,y,z,r])=>[...project(x-.59*z*offset,y-.24*z*offset,0),r*78*width])
+ for(const [offset,width,alpha] of [[1,1.65,.048],[1,1.36,.092],[1,1.13,.16],[.38,1.19,.19],[.12,1.07,.36],[.05,.91,.38]]){
+  // Projected contact contracts as the body lifts into the hood.
+  const line=points.map(([x,y,z,r])=>{
+   const weight=offset===1?1:1-ease(limit((z-r)/.23))
+   return [...project(x-.59*z*offset,y-.24*z*offset,0),r*82*width*weight]
+  })
   g.beginPath()
   for(const side of [1,-1])for(let j=0;j<=60;j++){
    const i=side>0?j:60-j,a=line[Math.max(0,i-1)],b=line[Math.min(60,i+1)]
@@ -286,7 +290,7 @@ function castShadow(p,bodyOnly=false){
   g.closePath()
   const shade=g.createLinearGradient(...line[0].slice(0,2),...line[60].slice(0,2))
   shade.addColorStop(0,'rgba(38,16,4,'+alpha+')')
-  shade.addColorStop(.77,'rgba(38,16,4,'+alpha+')')
+  shade.addColorStop(.69,'rgba(38,16,4,'+alpha+')')
   shade.addColorStop(1,'rgba(38,16,4,0)')
   g.fillStyle=shade;g.fill()
  }
@@ -296,10 +300,10 @@ function castShadow(p,bodyOnly=false){
  const [x,y,z]=p.target
  const mid=project((p.base[0]+x)*.5-.47*z,(p.base[1]+y)*.5-.18*z,0)
  const neckShade=g.createRadialGradient(...mid,0,...mid,46)
- neckShade.addColorStop(0,'rgba(44,17,3,.39)')
+ neckShade.addColorStop(0,'rgba(44,17,3,.32)')
  neckShade.addColorStop(1,'rgba(44,17,3,0)')
  g.fillStyle=neckShade;g.fillRect(mid[0]-46,mid[1]-46,92,92)
- g.translate(...project(x-.6*z,y-.22*z,0));g.rotate(.46);g.scale(1,.74)
+ g.translate(...project(x-.6*z,y-.22*z,0));g.rotate(.46-.50*p.yaw);g.scale(.9+.1*p.alert,.64+.13*p.lunge)
  const haze=g.createRadialGradient(0,0,7,0,0,54)
  haze.addColorStop(0,'rgba(41,14,1,.48)');haze.addColorStop(.65,'rgba(51,22,6,.32)');haze.addColorStop(1,'rgba(49,19,5,0)')
  g.fillStyle=haze;g.fillRect(-56,-56,112,112);g.restore()

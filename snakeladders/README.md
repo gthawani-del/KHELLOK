@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 14
+# Kingdom of the Cobras · Phase 15
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -189,3 +189,11 @@ Phase 14 adds paired head shields, a recessed orbit, irregular scutes and
 height-dependent contact shading. Run python bake.py then python material_test.py.
 The CPU workflow compares equal poses against the Phase 13 commit before
 running 20 alternating encounters followed by two extra recordings.
+
+## Phase 15
+
+The board caches the light gradient and leaf shadows in board space. Ladders
+and coils use the cached silhouette as an occlusion mask. Player ground
+shadows respond to lift. Character and cobra shading share a sun direction.
+These are CPU approximations, not ray tracing. Run node lighting_test.js
+and python pixel_test.py to check light direction and worker parity.

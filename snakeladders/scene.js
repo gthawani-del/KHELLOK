@@ -42,6 +42,74 @@ function actorPose(now,u,paths,move=action,square=pos,pair=route){
  }
  return [a,b,[x,y,z],turnAngle,reach,transform]
 }
+// Occlusion is strongest at the stone surface and vanishes with lift.
+function groundOcclusion(height){
+ const t=Math.min(1,Math.max(0,height/.42))
+ return (1-t)*(1-t)*(1+2*t)
+}
+function softPatch(x,y,rx,ry,angle,color){
+ g.save()
+ g.translate(x,y);g.rotate(angle);g.scale(rx,ry)
+ const falloff=g.createRadialGradient(0,0,0,0,0,1)
+ falloff.addColorStop(0,color)
+ falloff.addColorStop(1,'transparent')
+ g.fillStyle=falloff;g.fillRect(-1,-1,2,2)
+ g.restore()
+}
+// Draw the court lighting once in board coordinates, before the pieces.
+let courtLight
+function lightCourt(){
+ if(!courtLight){
+  courtLight=document.createElement('canvas')
+  courtLight.width=W;courtLight.height=H
+  const c=courtLight.getContext('2d')
+  const wash=c.createLinearGradient(40,850,965,180)
+  wash.addColorStop(0,'#18182861');wash.addColorStop(.42,'#2d1c2923')
+  wash.addColorStop(.73,'#f49d300a');wash.addColorStop(1,'#fff1b82b')
+  c.fillStyle=wash;c.fillRect(0,0,W,H)
+  const edge=c.createRadialGradient(552,452,315,552,452,705)
+  edge.addColorStop(0,'transparent');edge.addColorStop(1,'#0c191c7a')
+  c.fillStyle=edge;c.fillRect(0,0,W,H)
+  // Fixed penumbrae from the overhanging leaves at the courtyard edges.
+  for(const [x,y,angle,len] of [[58,154,.32,296],[190,78,.88,233],[25,580,-.59,244],[988,826,3.54,266],[1030,387,2.83,168]]){
+   c.save();c.translate(x,y);c.rotate(angle)
+   c.filter='blur(9px)';c.fillStyle='rgba(14,32,27,.17)'
+   c.beginPath()
+   for(let j=0;j<9;j++)for(const side of [-1,1]){
+    const f=j/9,reach=len*(.19-.10*f)
+    c.moveTo(f*len,0)
+    c.bezierCurveTo(f*len+10,side*reach,(f+.15)*len,side*reach,(f+.21)*len,side*reach*1.22)
+    c.quadraticCurveTo((f+.07)*len,side*reach*.25,f*len,0)
+   }
+   c.fill();c.restore()
+  }
+ }
+ g.drawImage(courtLight,0,0)
+}
+function pawnShadow(point,lift=0){
+ const [x,y]=project(point[0],point[1],0)
+ const contact=groundOcclusion(lift)
+ g.save()
+ g.globalAlpha=.68+.32*contact
+ softPatch(x-18-lift*46,y+8+lift*18,37+lift*9,12+lift*8,-.38,'rgba(41,18,9,.54)')
+ if(contact>0){
+  g.globalAlpha=contact
+  softPatch(x,y,21,10,-.12,'rgba(32,14,9,.85)')
+ }
+ g.restore()
+}
+function activeShadow(loc,pose){
+ if(action==='walk')return pawnShadow(blend3(location3(origin),location3(target),ease(u)))
+ if(action==='climb'){
+  const path=blend3(location3(route[0]),location3(route[1]),ease(u))
+  return pawnShadow(path,.16*Math.sin(Math.PI*u))
+ }
+ if(action==='strike'||action==='swallow'){
+  const [x,y,z]=pose[2]
+  return pawnShadow([x-1.6,y+3.32],Math.max(0,z))
+ }
+ pawnShadow(loc)
+}
 // Keep painted board markers underneath the cached coils and ladders.
 function paintHazards(){
  const radius=Rules.radius(state.config)
@@ -64,13 +132,14 @@ function paint(now,actor=null){
   const [px,py]=project(...location3(j))
   if(paths.some(p=>p.head===head&&p.alert>.1)){
    const heat=g.createRadialGradient(px,py,4,px,py,42)
-   heat.addColorStop(0,'rgba(255,68,0,'+(.37+.19*Math.sin(now*.007))+')')
+   heat.addColorStop(0,'rgba(255,68,0,'+(.21+.09*Math.sin(now*.007))+')')
    heat.addColorStop(1,'rgba(255,80,0,0)');g.fillStyle=heat;g.fillRect(px-42,py-42,84,84)
   }
  }
  if(action==='idle'){
   const [px,py]=project(...loc);g.beginPath();g.ellipse(px,py,24,15,0,0,7);g.lineWidth=3;g.strokeStyle='#fff2ae';g.stroke()
  }
+ activeShadow(loc,pose)
  g.restore()
  render(now,...pose,actor)
 }

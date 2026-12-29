@@ -87,7 +87,8 @@ function snakeFace(a,b,c,skin){
    const nh=Math.min(1,Math.max(0,.371*nx-.064*ny+.926*nz))
    const rim=Math.max(0,-.83*nx-.29*ny+.46*nz)
    const occ=(g*o[a+11]+e*o[b+11]+f*o[c+11])*ao
-   const diffuse=occ*(.43+1.01*nl+.28*rim)
+   const diffuse=occ*(.38+1.11*nl+.27*rim)
+   const bounce=occ*Math.max(0,.38-nz)
    // GGX distribution with Smith-Schlick masking and dielectric Fresnel.
    const a2=rough*rough*rough*rough,k=(rough+1)**2/8,d=1+nh*nh*(a2-1)
    const vis=nl/((nv*(1-k)+k)*(nl*(1-k)+k))
@@ -100,9 +101,9 @@ function snakeFace(a,b,c,skin){
    // Grazing scales reflect a wider sky band than face-on scales.
    const edge=1-nv,edge2=edge*edge
    const sheen=occ*(1-rough)*(39*s16*s16+29*s4+76*edge2*edge2*(.5+.5*nz))
-   r=maps[tex]*diffuse+spec+sheen*.77
-   gg=maps[tex+1]*diffuse*.98+spec*.94+sheen*.92
-   bb=maps[tex+2]*diffuse*.94+spec*.82+sheen
+   r=maps[tex]*(diffuse+.18*bounce)+spec+sheen*.77
+   gg=maps[tex+1]*(diffuse*.965+.10*bounce)+spec*.94+sheen*.92
+   bb=maps[tex+2]*(diffuse*.90+.06*bounce)+spec*.82+sheen
   }else{
    const spec=g*o[a+11]+e*o[b+11]+f*o[c+11]
    r=g*o[a+6]+e*o[b+6]+f*o[c+6]+spec
@@ -143,7 +144,7 @@ function cobra(p,part="full"){
    }else{
    const key=Math.max(0,.65*nx+.28*ny+.706*nz),rim=Math.max(0,-.83*nx-.29*ny+.46*nz)
    const spec=Math.max(0,.371*nx-.064*ny+.926*nz)
-   const light=gloss<0?1:.40+.81*key+.37*rim+.09*Math.max(0,-ny)
+   const light=gloss<0?1:.36+.93*key+.32*rim+.12*Math.max(0,-nz)
    o[a+6]*=light;o[a+7]*=light*.97;o[a+8]*=light*.92
    const s2=spec*spec,s4=s2*s2,s8=s4*s4,s16=s8*s8,r3=rim*rim*rim,r6=r3*r3,k2=key*key
    o[a+11]=gloss<0?0:gloss*(126*s16*s16+36*s2*s4+67*r6*r6+12*k2*k2)
@@ -168,7 +169,7 @@ function cobra(p,part="full"){
   }
   const th=TAU*f,h=R*Math.sin(th),w=R*Math.cos(th)
   put(P[0]-sa*w-ca*h*st,P[1]+ca*w-sa*h*st,P[2]+ct*h,
-   hide,f,L*.56,(.81+.19*Math.max(0,Math.sin(th)))*(1-k*.028))
+   hide,f,L*.56,(.67+.33*Math.max(0,Math.sin(th)))*(1-k*.028))
  })
  if(part==="body")return
  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw)
@@ -189,7 +190,7 @@ function cobra(p,part="full"){
    widthScale=(1+(width/.52-1)*bow)*(1+.084*bow-.037*Math.sin(TAU*t))
    breathDepth=.011*Math.sin(phase*.88-.5)
    drift=(.053*Math.sin(t*Math.PI+phase*.64-.24*(1-t))+.08*lunge-.062*coil)*bow
-   shade=1-.67*ease(limit((t-.69)/.26))*(1-jaw*.56)
+   shade=(1-.71*ease(limit((t-.67)/.29))*(1-jaw*.56))*(.78+.22*ease(limit(t/.32)))
   }
   const x=hoodRest[at]/16000*widthScale
   const d=hoodRest[at+1]/16000+breathDepth*Math.sin(f*TAU)

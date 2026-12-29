@@ -35,9 +35,18 @@ function shadeFace(v,a,b,c,col){
  const u=v[b+3]-v[a+3],w=v[b+4]-v[a+4],q=v[b+5]-v[a+5],s=v[c+3]-v[a+3],m=v[c+4]-v[a+4],n=v[c+5]-v[a+5]
  const nx=w*n-q*m,ny=q*s-u*n,nz=u*m-w*s
  const norm=1/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-18)
- const lit=Math.max(0,(.55*nx-.46*ny+.69*nz)*norm)
- const l2=lit*lit,l4=l2*l2,light=.53+.65*lit+.28*l4*l4*l2
- return 0xff000000|Math.min(255,col[0]*light)|Math.min(255,col[1]*light*.97)<<8|Math.min(255,col[2]*light*.91)<<16
+ // Shared upper-right sun, cool sky fill and reflected sandstone.
+ const lit=Math.max(0,(.65*nx+.28*ny+.706*nz)*norm)
+ const rim=Math.max(0,(-.83*nx-.29*ny+.46*nz)*norm)
+ const bounce=Math.max(0,-nz*norm)
+ const floor=Math.max(0,1-(v[a+5]+v[b+5]+v[c+5])*1.65)
+ const ao=1-.29*floor*floor
+ const l2=lit*lit,l4=l2*l2,key=.88*lit+.23*l4*l4*l2
+ const fill=.43+.21*rim*rim
+ const red=col[0]*ao*(fill+key+.21*bounce)
+ const green=col[1]*ao*(fill+.93*key+.12*bounce)
+ const blue=col[2]*ao*(1.08*fill+.79*key+.065*bounce)
+ return 0xff000000|Math.min(255,red)|Math.min(255,green)<<8|Math.min(255,blue)<<16
 }
 // Flat materials are constant per triangle. Shade only if a sample wins depth.
 function tri(v,a,b,c,col){
@@ -147,7 +156,12 @@ function bounds(o,i){
 function composite(dest,x,y,w,h){
  if(w<=0||h<=0)return
  ctx.putImageData(img,0,0,x,y,w,h)
- dest.shadowColor='#2a1109aa';dest.shadowOffsetX=-5;dest.shadowOffsetY=6;dest.shadowBlur=5
+ // Cached occlusion hugs the silhouette of the actual ladders and coils.
+ const fixed=dest===bg
+ dest.shadowColor=fixed?'#200f08cb':'#23121b65'
+ dest.shadowOffsetX=fixed?(zoom?-7:-3):-3
+ dest.shadowOffsetY=fixed?(zoom?4:2):2
+ dest.shadowBlur=fixed?(zoom?12:5):4
  dest.drawImage(layer,x,y,w,h,x,y,w,h);dest.shadowColor='transparent'
 }
 function beginLayer(){
@@ -165,6 +179,10 @@ function beginLayer(){
   // Paint the original full-resolution shadows once underneath the cached meshes.
   g.clearRect(0,0,W,H);g.save()
   if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
+  lightCourt()
+  for(let i=0;i<state.players.length;i++){
+   if(i!==state.active)pawnShadow(location3(state.players[i].square))
+  }
   paintHazards()
   for(const p of paths){
    if(p===livePath&&moving)continue

@@ -12,17 +12,17 @@ def form(part,u,v):
     a=2*pi*u
     c,s=cos(a),sin(a)
     if part==1:
-        w=PchipInterpolator([0,.14,.31,.54,.68,.79,.9,1],[.153,.186,.287,.475,.516,.463,.334,.158])(v)
+        w=PchipInterpolator([0,.14,.31,.54,.68,.79,.9,1],[.153,.191,.314,.468,.491,.461,.368,.158])(v)
         x=w*c
-        fold=sin(pi*v)*(.13*c**4+.012*cos(49*v+6*c*c)*c*c)
-        d=s*(.125+.054*v)+.083*s*s-fold+.022*np.exp(-16*x*x)
+        fold=sin(pi*v)*(.154*c**4+.008*cos(55*v+5*c*c)*c*c)
+        d=s*(.128+.061*v)+.083*s*s-fold+.022*np.exp(-16*x*x)
         return np.stack([x,d,v],-1)
-    knots=[[-.195,.119,.105],[-.09,.189,.154],[.052,.217,.172],[.16,.222,.155],[.255,.194,.144],[.344,.176,.11],[.445,.151,.094],[.505,.092,.066],[.529,.002,.002]]
+    knots=[[-.195,.119,.105],[-.09,.189,.154],[.052,.217,.172],[.16,.222,.155],[.255,.194,.144],[.344,.165,.118],[.445,.139,.092],[.505,.094,.060],[.529,.002,.002]]
     y,w,h=np.moveaxis(PchipInterpolator(np.linspace(0,1,len(knots)),knots)(v),-1,0)
     bump=lambda Y,S,D,H:np.exp(-((y-Y)/D)**2-((s-S)/H)**2)
     # Raised supraocular ridge, orbit, cheek muscle and nasal depression.
-    x=c*(w+.017*bump(.23,.78,.095,.16)-.024*bump(.26,.53,.065,.22)+.012*bump(.088,.34,.095,.31))
-    z=.004+h*np.where(s>=0,s**2*.33+.67*s,.04)+.016*bump(.245,.79,.08,.18)-.014*bump(.44,.57,.03,.16)
+    x=c*(w+.012*bump(.23,.78,.095,.16)-.024*bump(.26,.53,.065,.22)+.012*bump(.088,.34,.095,.31))
+    z=.004+h*np.where(s>=0,s**2*.33+.67*s,.04)+.011*bump(.245,.79,.08,.18)-.014*bump(.44,.57,.03,.16)
     return np.stack([x,-y,z],-1)
 
 def scales(u,v,cols,rows):
@@ -71,26 +71,34 @@ def bake(part,N=256):
         rgb[sin(a)<-.35]=[187,138,76]
     elif part==1:
         X,D,T=np.moveaxis(form(1,u,v),-1,0)
-        ratio=abs(X)/(.104+.114*sin(v*pi*.76)**1.45)
+        ratio=abs(X)/(.112+.128*sin(v*pi*.76)**1.45)*(1+.04*(tone-.5))
         chest=(sin(a)>0)&(ratio<1)
-        chain=abs(ratio-1.53-.23*sin(12*v+.7*sin(a)))
-        spots=(chain<.18)&(tone>.31)&(v>.32)&(v<.86)
-        rgb*=np.where(spots|((tone>.94)&(abs(X)>.24)),1.78,.80)[...,None]
-        ribs=22*v+.30*ratio**2+.024*sin(23*X+4*v)
+        # Irregular amber ocelli broken across individual hood scales.
+        ring=np.hypot((abs(X)-.335)/.089,(v-.665)/.112)+.19*(tone-.5)
+        rim=clip((1.16-ring)*6)*clip((ring-.63)*7)
+        rgb*=(.79+.13*tone+.7*rim-.30*clip((.72-ring)*5))[...,None]
+        marks=(tone>.88)&(v>.34)&(abs(X)>.19)
+        rgb[marks]*=[1.45,1.64,1.78]
+        ribs=23*v+.38*ratio**2+.04*sin(19*X+4*v)+.067*sin(28*v)
         f=ribs%1
-        plate=(.96+.095*f-.31*(1-f)**6)*(1-.21*ratio**2)
-        plate*=np.where((ribs>6)&(ribs<9),.29,1)
-        plate*=1+.022*grain+.035*cos(113*X)
-        rgb[chest]=plate[chest,None]*[231,174,108]
-        relief[chest]=(.68*f**.65)[chest]
-        rough[chest]=.50
+        plate=(.87+.14*f-.36*(1-f)**6)*(1-.24*ratio**2)
+        collar=clip((v-.266+.013*cos(X*37))*100)*clip((.378-v)*86)
+        plate*=1-.68*collar
+        plate*=1+.034*grain+.035*cos(113*X+sin(v*22))+.035*sin(34*v)
+        rgb[chest]=plate[chest,None]*[214,167,111]
+        relief[chest]=(.20+.51*f**.65-.12*(1-f)**5)[chest]
+        rough[chest]=(.61-.065*f+.027*grain)[chest]
     else:
         # Broader smooth shields on the skull, segmented ivory labials.
         lip=(sin(a)>=0)&(sin(a)<.48)
-        line=clip(abs(((v*10+.18*sin(a))%1)-.5)*12-4.35)
-        rgb[lip]=((1-.73*line[lip])*(.95+.055*grain[lip]))[:,None]*[216,164,94]
+        labial=v*8.4+.20*sin(a)+.10*sin(21*v)
+        line=clip(abs(labial%1-.5)*13-5.32)
+        blotch=clip((sin(a)-.13)*3)*clip((cos(2*pi*labial+2.1)+.32)*2)
+        amber=(.86+.14*tone-.52*line-.31*blotch+.044*grain)
+        rgb[lip]=amber[lip,None]*[207,162,106]
         rgb[(sin(a)>.47)&(sin(a)<.72)&(v<.58)]*=.38
         rgb[sin(a)<0]=[90,31,26]
+        rough[lip]=.49
         rough[sin(a)<0]=.39
         relief[lip]=(.57-.3*line[lip])
     high=gaussian_filter(relief+.021*grain,.53,mode='wrap')

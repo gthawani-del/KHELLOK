@@ -14,4 +14,14 @@ for a in [0,1]:
 for texture in maps:
     assert np.min(texture[:,:,5])>0
     assert np.ptp(texture[:,:,7])>100
+
+# The same scale map must have a darker contact edge, brighter middle
+# and a less reflective ventral surface than the hood flanks.
+hood=maps[1].astype(float)
+belly=hood[120:190,60:68]
+side=hood[120:190,12:28]
+assert belly[:,:,5].mean()>135, 'Ventral scutes are too glossy'
+assert belly[:,:,5].std()>3, 'Uniform ventral roughness'
+assert belly[:,:,5].mean()>side[:,:,5].mean()
+assert belly[:,:,0].mean()>side[:,:,0].mean()*1.45
 print('Atlas checks passed')

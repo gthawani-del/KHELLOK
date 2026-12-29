@@ -26,8 +26,8 @@ function snakePose(k,now){
  const pivot=[B[0]+shift+sway,B[1]+(head>90?.24:.66)+.18*coil+.085*recoil,1.24+.16*alert+.052*breath+.13*coil-.05*recoil]
  const aim=blend3(pivot,[victim[0],victim[1]+.43,victim[2]+.89],lunge)
  const track=(strike||swallow?0:alert)*limit(Math.abs(victim[0]-B[0])*2)*limit(2-Math.abs(pos-head)*.5)
- const yaw=(mix((k%2?1:-1)*.61,Math.sign(victim[0]-B[0])*.82,track)+.105*Math.sin(phase*.73+.55))*(1-lunge)
- const pitch=.62+.044*Math.cos(phase*.8)-.41*lunge
+ const yaw=(mix((k%2?1:-1)*.61,Math.sign(victim[0]-B[0])*.72,track)+.105*Math.sin(phase*.73+.55))*(1-lunge)
+ const pitch=.686+.037*Math.cos(phase*.8)-.476*lunge
  const base=[B[0]+shift+.12,B[1]+(head>90?-.59:-.17),.55]
  const dx=base[0]-A[0],dy=base[1]-A[1],len=Math.hypot(dx,dy)||1
  function body(t){
@@ -94,12 +94,12 @@ function snakeFace(a,b,c,skin){
    const F=.044
    const r4=rim*rim*rim*rim,h3=nh*nh*nh
    // Warm sun plus a cool strip of sky reflected along the curved scales.
-   const spec=occ*(Math.min(129,670*F*a2*vis/(4*Math.PI*d*d))+23*r4*r4*rim+11*h3*h3)
+   const spec=occ*(Math.min(104,555*F*a2*vis/(4*Math.PI*d*d))+23*r4*r4*rim+11*h3*h3)
    const sky=Math.max(0,.045*nx-.16*ny+.986*nz)
    const s2=sky*sky,s4=s2*s2,s8=s4*s4,s16=s8*s8
    // Grazing scales reflect a wider sky band than face-on scales.
    const edge=1-nv,edge2=edge*edge
-   const sheen=occ*(1-rough)*(56*s16*s16+24*s4+76*edge2*edge2*(.5+.5*nz))
+   const sheen=occ*(1-rough)*(39*s16*s16+29*s4+76*edge2*edge2*(.5+.5*nz))
    r=maps[tex]*diffuse+spec+sheen*.77
    gg=maps[tex+1]*diffuse*.98+spec*.94+sheen*.92
    bb=maps[tex+2]*diffuse*.94+spec*.82+sheen
@@ -173,7 +173,7 @@ function cobra(p,part="full"){
  if(part==="body")return
  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw)
  function local(x,y,z,col,U,V,value){
-  x*=1.16;y*=1.12;z*=1.32
+  x*=1.13;y*=1.12;z*=1.34
   const b=x*sy+y*cy
   put(T[0]+S*(x*cy-y*sy),T[1]+S*(b*cp+z*sp),T[2]+S*(z*cp-b*sp),col,U,V,value)
  }
@@ -186,10 +186,10 @@ function cobra(p,part="full"){
   const at=3*(Math.round(t*72)*81+Math.round(f*80))
   if(!f){
    bow=Math.sin(Math.PI*t)
-   widthScale=(1+(width/.52-1)*bow)*(1+.095*bow-.079*Math.sin(TAU*t))
+   widthScale=(1+(width/.52-1)*bow)*(1+.084*bow-.037*Math.sin(TAU*t))
    breathDepth=.011*Math.sin(phase*.88-.5)
-   drift=(.082*Math.sin(t*Math.PI+phase*.64)+.08*lunge-.062*coil)*bow
-   shade=1-.65*ease(limit((t-.76)/.21))*(1-jaw*.56)
+   drift=(.053*Math.sin(t*Math.PI+phase*.64-.24*(1-t))+.08*lunge-.062*coil)*bow
+   shade=1-.59*ease(limit((t-.70)/.27))*(1-jaw*.56)
   }
   const x=hoodRest[at]/16000*widthScale
   const d=hoodRest[at+1]/16000+breathDepth*Math.sin(f*TAU)
@@ -226,14 +226,14 @@ function cobra(p,part="full"){
   // Lateral cornea, dark round pupil and reflected catchlight.
   const x=side*.173
   oval(x,-.258,.070,.044,.049,.041,dark)
-  oval(x+side*.011,-.271,.081,.036,.041,.034,[183,113,42],.26)
-  oval(x+side*.021,-.283,.088,.023,.027,.023,ink,.24)
-  oval(x+side*.034,-.297,.103,.008,.008,.008,[255,247,211],-1)
+  oval(x+side*.011,-.271,.081,.036,.041,.034,[151,86,31],.21)
+  oval(x+side*.021,-.283,.088,.025,.029,.025,ink,.11)
+  oval(x+side*.034,-.296,.104,.006,.006,.006,[255,247,225],-1)
   oval(side*.11,-.439,.054,.021,.027,.012,[48,30,19])
   oval(side*.114,-.446,.061,.011,.018,.008,ink)
   if(jaw>.11)surface(10,9,0,.45,(t,f)=>{
-   const r=.019*(1-t**1.5)
-   joint(side*(.103-.009*t)+r*Math.cos(f*TAU),-.391-.044*Math.sin(Math.PI*t)+.035*t+r*Math.sin(f*TAU),-.132*t*jaw,upper,bone)
+   const r=.017*(1-t**1.3)
+   joint(side*(.103-.009*t)+r*Math.cos(f*TAU),-.391-.044*Math.sin(Math.PI*t)+.035*t+r*Math.sin(f*TAU),-.116*t*jaw,upper,bone)
   })
  }
  // Recessed throat and flexible skin between the two jaw hinges.

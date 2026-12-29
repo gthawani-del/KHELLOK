@@ -1,4 +1,4 @@
-# Kingdom of the Cobras · Phase 12J
+# Kingdom of the Cobras · Phase 13
 
 Serve this folder with python -m http.server 8000 and open http://localhost:8000.
 Use a modern browser with DecompressionStream. The game has no external requests,
@@ -174,3 +174,11 @@ Adventure, rolls one using the roll control, and checks the slide to 40.
 FPS measures intervals between completed paints. This is a rendering test,
 not 20 full games. It checks encounter, close-up and strike averages and
 the longest gap. Compare captures separately because recording adds load.
+
+## Phase 13
+
+The frozen comparison branch is baseline/snakeladders-12j. Rebuild the
+cobra asset with python bake.py and check the atlas with python material_test.py.
+Phase 13 refines the hood ribs, scutes, labial markings, jaw and highlights.
+The CPU benchmark uses 20 controlled encounters followed by two separate
+recorded encounters. Frame timings measure completed paints in Chromium.

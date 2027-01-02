@@ -43,7 +43,7 @@ function shadeFace(v,a,b,c,col){
  const ao=1-.29*floor*floor
  const l2=lit*lit,l4=l2*l2,key=.88*lit+.23*l4*l4*l2
  // Brass edges catch the high sun. Silks take a softer reflected glow.
- const metal=col[0]>180&&col[1]>95&&col[2]<col[1]*.81
+ const metal=col[0]>180&&col[1]>95&&col[2]<col[1]*.59
  const glint=(metal?78:13)*l4*l4+rim*rim*rim*(metal?64:25)
  const fill=.47+.22*rim*rim
  const red=glint+col[0]*ao*(fill+key+.21*bounce)
@@ -172,6 +172,7 @@ function prepare(){
 function warrior(seat,frame,offset,angle,scale,transform){
  sample(frame,0,split)
  refinePose(frame)
+ shapeHead(M,frame<124?.08:.29)
  contactPose(frame,seat,offset[3])
  const C=Math.cos(angle),S=Math.sin(angle),palette=characterPalette(seat)
  const height=scale*characterScale(seat)
@@ -372,6 +373,7 @@ function prepareActor(){
 function actorJob(frame,offset,angle){
  sample(frame,0,split)
  refinePose(frame)
+ shapeHead(M,frame<124?.08:.29)
  contactPose(frame,state.active,offset[3])
  return new Promise(done=>{
   reply=done

@@ -9,10 +9,13 @@ function hud(){
   const el=document.createElement('div')
   el.className='seat'+(k===i?' active':'');el.style.setProperty('--color','rgb('+rgb(dye(k)).map(v=>Math.round(100+v*.6)).join(',')+')')
   el.innerHTML='<span>'+(k+1)+' · '+names[k]+'</span><b>'+(k===i?pos:p.square)+'</b>'+(c.seats[k]==='human'?'Local':'CPU')+(p.available?' ◆':'')
+  const icon=document.createElement('span')
+  icon.className='art hero'+characterId(k)
+  el.append(icon)
   return el
  }))
  $('turn').textContent=state.revision+(state.winner===null?1:0)
- $('match').textContent=c.mode+(c.mode==='Adventure'?' · '+c.difficulty:'')+'  /  '+(state.winner!==null?names[i]+' wins':names[i]+' to play')
+ $('match').textContent=c.mode+(c.mode==='Adventure'?' · '+c.difficulty:'')
  $('zone').textContent=Rules.radius(c)?'Bite range ±'+Rules.radius(c)+(c.difficulty==='Extreme'?' · 50%':''):'Exact square only'
  const next=Rules.forecast(state)
  $('forecast').textContent=next?'After round '+(Math.floor(state.revision/c.seats.length)+1)+' · Cobra '+next.from+' → '+next.to+' if clear':c.roaming?'Roaming · Every '+c.interval+' round'+(c.interval===1?'':'s'):'Fixed cobras'

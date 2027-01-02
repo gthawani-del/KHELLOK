@@ -98,11 +98,11 @@ function snakeFace(a,b,c,skin){
    let nz=g*o[a+8]+e*o[b+8]+f*o[c+8]+du*basis[a+2]+dv*basis[a+5]
    const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-8)
    nx*=inv;ny*=inv;nz*=inv
-   const nl=Math.max(0,.65*nx+.28*ny+.706*nz),nv=Math.max(.06,.04*nx-.39*ny+.92*nz)
-   const nh=Math.min(1,Math.max(0,.371*nx-.064*ny+.926*nz))
+   const nl=Math.max(0,.65*nx+.28*ny+.706*nz),nv=Math.max(.06,model.camera.eye ? .831*nx-.519*ny+.20*nz:.04*nx-.39*ny+.92*nz)
+   const nh=Math.min(1,Math.max(0,model.camera.eye ? .846*nx-.137*ny+.516*nz:.371*nx-.064*ny+.926*nz))
    const rim=Math.max(0,-.83*nx-.29*ny+.46*nz)
    const occ=(g*o[a+11]+e*o[b+11]+f*o[c+11])*ao
-   const diffuse=occ*(.38+1.11*nl+.27*rim)
+   const diffuse=occ*(.43+1.14*nl+.37*rim)
    const bounce=occ*Math.max(0,.38-nz)
    // GGX distribution with Smith-Schlick masking and dielectric Fresnel.
    const a2=rough*rough*rough*rough,k=(rough+1)**2/8,d=1+nh*nh*(a2-1)
@@ -116,9 +116,9 @@ function snakeFace(a,b,c,skin){
    // Grazing scales reflect a wider sky band than face-on scales.
    const edge=1-nv,edge2=edge*edge
    const sheen=occ*(1-rough)*(39*s16*s16+29*s4+76*edge2*edge2*(.5+.5*nz))
-   r=maps[tex]*(diffuse+.18*bounce)+spec+sheen*.77
-   gg=maps[tex+1]*(diffuse*.965+.10*bounce)+spec*.94+sheen*.92
-   bb=maps[tex+2]*(diffuse*.90+.06*bounce)+spec*.82+sheen
+   r=maps[tex]*(diffuse+.18*bounce)+spec+sheen*.99
+   gg=maps[tex+1]*(diffuse*.965+.10*bounce)+spec*.94+sheen*.87
+   bb=maps[tex+2]*(diffuse*.90+.06*bounce)+spec*.72+sheen*.69
   }else{
    const spec=g*o[a+11]+e*o[b+11]+f*o[c+11]
    r=g*o[a+6]+e*o[b+6]+f*o[c+6]+spec
@@ -131,7 +131,7 @@ function snakeFace(a,b,c,skin){
 function cobra(p,part="full"){
  const {phase,body,base,target:T,size:S,jaw,alert,coil,lunge,yaw,pitch,k}=p
  const o=snakeBuf,hide=lacquer[k%4],dark=[28,19,14],belly=[222,172,101],bone=[249,222,158]
- const near=zoom&&Math.abs(540+540*model.camera[0]*T[0]/24-focusX)<470
+ const near=!!model.camera.eye||zoom&&Math.abs(540+540*model.camera[0]*T[0]/24-focusX)<470
  nearCull=near
  const sides=near?36:20
  let cursor=0
@@ -149,7 +149,7 @@ function cobra(p,part="full"){
    const d=j===0?closed?a+(n-1)*12:a:a-12,h=j===n?closed?a-(n-1)*12:a:a+12
    const x=o[c+3]-o[b+3],y=o[c+4]-o[b+4],z=o[c+5]-o[b+5],r=o[h+3]-o[d+3],s=o[h+4]-o[d+4],t=o[h+5]-o[d+5]
    let nx=y*t-z*s,ny=z*r-x*t,nz=x*s-y*r
-   const inv=(nx*.04-ny*.39+nz*.92<0?-1:1)/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-15)
+   const inv=((model.camera.eye ? .831*nx-.519*ny+.20*nz:nx*.04-ny*.39+nz*.92)<0?-1:1)/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-15)
    nx*=inv;ny*=inv;nz*=inv
    if(amount>=1){
     const du=1/(Math.sqrt(r*r+s*s+t*t)||1),dv=1/(Math.sqrt(x*x+y*y+z*z)||1)

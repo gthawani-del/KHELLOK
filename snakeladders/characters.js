@@ -26,7 +26,7 @@ function lookFor(i){
   p[3]=[255,237,162];p[4]=[190,107,29];p[8]=[255,205,96];p[13]=cloth
  }
  if(who===2){p[6]=[121,108,88];p[16]=[164,151,128]}
- const steel=[[76,93,111],[33,41,55],[206,203,186],[181,112,40]][finish]
+ const steel=[[54,68,87],[33,41,55],[206,203,186],[181,112,40]][finish]
  const materials=[cloth,p[1],p[3],p[4],steel,tint(steel,1.46),p[6],[27,136,112],[32,57,93],p[8]]
  const v=[],f=[]
  // Successive elliptical profiles form rigid pieces weighted to the named bone.
@@ -50,22 +50,38 @@ function lookFor(i){
  }
  // Tapered curled moustache, dark for the warrior and grey for the king.
  materials.push([129,70,48],[224,158,111],[32,21,18],[239,214,172],tint(steel,.52),tint(cloth,.79),tint(cloth,1.16))
- // Cheek planes, brows and deep-set eyes under the wrap.
- for(const side of [-1,1]){
-  const y=side*.036
-  shell('WHead',[[.085,y,1.579,.013,.012,10],[.093,y,1.605,.021,.027,10],
-   [.095,y,1.622,.019,.026,11],[.092,y,1.635,.013,.022,10]],8)
-  shell('WHead',[[.101,y,1.633,0,0,10],[.106,y,1.639,.009,.017,13],
-   [.102,y,1.645,0,.018,10],[.108,y,1.65,.011,.024,12],[.097,1.2*y,1.659,0,.014,12]],8)
-  gem('WHead',.115,y,1.639,.0065,12)
-  gem('WHead',.12,y-.002,1.642,.0025,13)
- }
- shell('WHead',[[.111,0,1.594,.01,.016,10],[.128,0,1.61,.016,.014,10],
-  [.114,0,1.644,.009,.008,11],[.1,0,1.656,0,0,11]],8)
+ // Carved planes and softer skin tones, independent of the clothing dye.
+ materials.push([190,116,76],[233,165,111],[124,63,42],[55,32,22],[136,60,44],[255,226,161],[135,76,28])
+ const head='WHead'
+ shell(head,[[.045,0,1.462,.028,.034,19],[.057,0,1.48,.057,.057,19],
+  [.05,0,1.507,.068,.078,17],[.03,0,1.55,.085,.091,17],
+  [.018,0,1.602,.096,.1,17],[.024,0,1.645,.079,.091,19],
+  [.018,0,1.688,.097,.098,17]],18)
+ shell(head,[[.105,0,1.493,0,0,19],[.115,0,1.508,.01,.027,18],
+  [.116,0,1.519,.013,.031,22],[.119,0,1.527,.01,.027,19]],10)
  for(const sign of [-1,1]){
-  shell('WHead',[[.113,.017*sign,1.521,0,0,6],[.115,.031*sign,1.534,.012,.038,6],
-   [.111,.058*sign,1.545,.009,.024,6],[.10,.083*sign,1.565,0,0,6]],6)
+  const y=sign*.042
+  shell(head,[[.094,y,1.557,.009,.017,19],[.096,y,1.602,.021,.037,17],
+   [.095,y,1.621,.019,.033,18],[.095,y,1.632,.014,.029,19]],10)
+  // Upper lid, dark lash line, sloping brow and iris.
+  shell(head,[[.102,y,1.626,0,.017,19],[.108,y,1.634,.01,.021,13],
+   [.105,y,1.641,.012,.022,13],[.108,y,1.645,.011,.024,12],
+   [.102,y,1.652,.016,.029,17],[.11,y,1.658,.012,.03,6],
+   [.103,y*1.12,1.666,.011,.03,6],[.091,y*1.46,1.671,0,.014,17]],10)
+  gem(head,.118,y,1.637,.009,20)
+  gem(head,.124,y,1.638,.006,12)
+  gem(head,.13,y-.003,1.641,.0025,13)
+  gem(head,.124,sign*.014,1.592,.011,17)
+  gem(head,.132,sign*.013,1.588,.005,20)
+  gem(head,-.005,sign*.099,1.55,.013,2)
+  gem(head,-.005,sign*.099,1.531,.011,7)
+  shell(head,[[.127,.014*sign,1.535,.01,.018,6],[.123,.038*sign,1.546,.014,.043,6],
+   [.112,.065*sign,1.557,.013,.029,6],[.103,.088*sign,1.578,.007,.013,6],
+   [.101,.085*sign,1.592,0,0,6]],9)
  }
+ shell(head,[[.117,0,1.576,.009,.009,19],[.137,0,1.595,.014,.019,17],
+  [.137,0,1.607,.014,.016,18],[.113,0,1.644,.012,.01,17],
+  [.102,0,1.657,0,0,18]],10)
  if(who===0){
   // Diagonal dyed silk pleats over the crest, with a gilt selvedge.
   for(let j=0;j<4;j++){
@@ -93,6 +109,22 @@ function lookFor(i){
    gem('WChest',.182*Math.cos(a),.202*Math.sin(a),1.263+.05*a*a,j? .012:.036,2)
   }
   gem('WChest',.208,0,1.263,.019,7)
+  // Scalloped gilt gorget, borders and cabochons over the steel shell.
+  shell('WChest',[[0,0,1.356,.183,.201,23],[0,0,1.374,.18,.202,2],
+   [0,0,1.403,.161,.176,23,.05],[0,0,1.418,.151,.16,21],
+   [0,0,1.447,.126,.127,3],[0,0,1.456,.115,.12,2]],24)
+  for(let i=-5;i<=5;i++){
+   const a=i*.27
+   gem('WChest',.178*Math.cos(a),.197*Math.sin(a),1.383,.012,21)
+  }
+  for(const side of [-1,1]){
+   const y=.219*side
+   shell('WUpper'+side,[[0,y,1.381,.099,.104,23],[0,y,1.402,.112,.107,2],
+    [0,y,1.432,.109,.104,23,.09],[0,y,1.444,.101,.095,21],
+    [0,y,1.469,.076,.071,3,.08],[0,y,1.49,0,0,2]],16)
+   shell('WFore'+side,[[0,.23*side,.844,.072,.072,23],[0,.23*side,.862,.078,.078,2],
+    [0,.23*side,.97,.079,.079,23,.09],[0,.23*side,.991,.081,.081,21]],12)
+  }
   // Crested turban pin and side-worn, fan-shaped silk tail.
   gem('WHead',.157,-.034,1.759,.029,2)
   shell('WHead',[[-.08,.085,1.73,.055,.036,1],[-.145,.124,1.84,.068,.028,0],
@@ -140,6 +172,17 @@ function lookFor(i){
  return lookCache[i]={key,palette:p,parts:[[v,f,materials,new Float32Array(v.length)]]}
 }
 
+// Lift the gaze around the exported neck anchor and keep the wrap attached.
+function shapeHead(m,tilt=.24){
+ const c=Math.cos(tilt),s=Math.sin(tilt)
+ for(let j=24;j<36;j+=4){
+  const x=m[j],h=m[j+2]
+  m[j]=1.13*(c*x+s*h)
+  m[j+1]*=1.13
+  m[j+2]=1.10*(c*h-s*x)
+  m[j+3]+=1.46*(h-m[j+2])
+ }
+}
 // Local pivot rotations preserve planted feet and the exported root trajectory.
 function refinePose(frame){
  const walk=frame>143&&frame<169
@@ -167,3 +210,4 @@ function refinePose(frame){
   turn(upper+1,0,1.38,arc)
  }
 }
+

@@ -2,6 +2,7 @@
 from test import launch,page,sync_playwright
 with sync_playwright() as p:
  t=page(launch(p))
+ t.evaluate("()=>$('home').close()")
  t.evaluate("""()=>{
    state.players[0].square=83;refresh();fig.click();busy=true;pos=84
    route=state.config.snakes[2];action='strike'
@@ -30,3 +31,4 @@ with sync_playwright() as p:
   if(changes.some(Boolean))throw Error('Changed pixels: '+changes)
   return changes
  }"""))
+

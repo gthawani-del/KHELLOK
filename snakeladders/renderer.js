@@ -128,6 +128,7 @@ function prepare(){
 function warrior(seat,frame,offset,angle,scale,transform){
  sample(frame,0,split)
  refinePose(frame)
+ contactPose(frame,seat,offset[3])
  const C=Math.cos(angle),S=Math.sin(angle),palette=characterPalette(seat)
  const height=scale*characterScale(seat)
  for(const part of model.parts.slice(0,15).concat(extras[kit(seat)],costume(seat))){
@@ -327,6 +328,7 @@ function prepareActor(){
 function actorJob(frame,offset,angle){
  sample(frame,0,split)
  refinePose(frame)
+ contactPose(frame,state.active,offset[3])
  return new Promise(done=>{
   reply=done
   try{actorThread.postMessage({pose:M,camera:model.camera,zoom,fx:focusX,fy:focusY,offset,angle})}

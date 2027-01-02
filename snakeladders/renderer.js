@@ -51,7 +51,35 @@ function shadeFace(v,a,b,c,col){
  const blue=glint*.41+col[2]*ao*(1.08*fill+.79*key+.065*bounce)
  return 0xff000000|Math.min(255,red)|Math.min(255,green)<<8|Math.min(255,blue)<<16
 }
-// Flat materials are constant per triangle. Shade only if a sample wins depth.
+// Rest-space detail stays locked to skinning rather than moving over the surface.
+function courtMaterial(base,kind,v,a,b,c,e,f){
+ const g=1-e-f
+ const x=g*v[a]+e*v[b]+f*v[c],y=g*v[a+1]+e*v[b+1]+f*v[c+1],z=g*v[a+2]+e*v[b+2]+f*v[c+2]
+ const grain=Math.sin(358*z+142*x)*Math.sin(249*y-172*z)
+ let light=1,brass=0
+ if(kind===1){
+  // Rosewood grain with alternating amber fibres.
+  light=1.05+.17*Math.sin(z*410+4*Math.sin(x*10+y*6))+.1*grain
+ }else if(kind===2){
+  // Overlapping dark steel scales with gilt studs.
+  const t=z*31,s=(x+y)*26+.5*(Math.floor(t)&1)
+  const u=s-Math.floor(s)-.5,w=t-Math.floor(t)
+  const seam=w-.64*u*u
+  light=.77+.28*w+.095*grain
+  if(Math.abs(seam)<.07)light=.49
+  if(seam>.08&&seam<.17)brass=52
+  if(u*u+(w-.58)**2<.016)brass=129
+ }else{
+  // Silk threads and small repeated diamonds.
+  const s=18*(x+y),t=z*19
+  const d=Math.abs(s-Math.round(s))+Math.abs(t-Math.round(t))
+  light=.9+.075*grain+.09*Math.sin(91*x+54*y)
+  if(d<.105)brass=110
+  else if(Math.abs(d-.43)<.042)brass=40
+ }
+ return 0xff000000|Math.min(255,(base&255)*light+brass)|Math.min(255,((base>>8)&255)*light+brass*.76)<<8|Math.min(255,((base>>16)&255)*light+brass*.32)<<16
+}
+
 function tri(v,a,b,c,col){
  const x=v[a],y=v[a+1],ax=v[b]-x,ay=v[b+1]-y,bx=v[c]-x,by=v[c+1]-y,D=ax*by-ay*bx
  if(Math.abs(D)<.08)return
@@ -61,6 +89,8 @@ function tri(v,a,b,c,col){
  if(t>h)return
  const z0=v[a+2],dz1=v[b+2]-z0,dz2=v[c+2]-z0
  let color=0
+ const surface=model.camera.eye&&v.rest
+ const kind=!surface?0:v.wood?1:col[2]>col[0]+15?2:col[0]>140&&col[1]<68?3:0
  // Narrow the scan span on long, thin cloth and armour triangles.
  const clip=r-l>10&&h-t>3,ab=ay?ax/ay:0,ac=by?bx/by:0,bc=by!==ay?(bx-ax)/(by-ay):0
  for(let j=t;j<=h;j++){
@@ -81,13 +111,14 @@ function tri(v,a,b,c,col){
    const k=j*W+i,z=z0+e*dz1+f*dz2
    if(z>=depth[k])continue
    if(!color)color=shadeFace(v,a,b,c,col)
-   depth[k]=z;rgba[k]=color
+   depth[k]=z;rgba[k]=kind?courtMaterial(color,kind,surface,a,b,c,e,f):color
   }
  }
 }
 const baseDepth=new Float32Array(W*H)
 let railConfig,cachedConfig,extras,paths,rails
 function skin([v,f,p,o],indices){
+ o.rest=v
  for(let k=0;k<(indices?indices.length:v.length/6);k++){
   const i=indices?indices[k]:6*k,x=v[i],y=v[i+1],z=v[i+2],b=v[i+3],c=v[i+4],t=v[i+5]
   for(let j=0;j<12;j+=4){
@@ -102,7 +133,7 @@ function vertex(o,i,x,y,z){
   const X=x-p.center[0],Y=y-p.center[1],Z=z-p.center[2]
   const r=p.right,u=p.up,e=p.eye
   o[i]=540+p.scale*(X*r[0]+Y*r[1]+Z*r[2])
-  o[i+1]=480-p.scale*(X*u[0]+Y*u[1]+Z*u[2])
+  o[i+1]=480-(p.vertical||p.scale)*(X*u[0]+Y*u[1]+Z*u[2])
   o[i+2]=20-X*e[0]-Y*e[1]-Z*e[2]
   o[i+3]=x;o[i+4]=y;o[i+5]=z
   return
@@ -317,7 +348,7 @@ function prepareActor(){
   if(!actorThread){
    const source=[
     'let zoom=true;const W=1080,H=960,depth=new Float32Array(W*H).fill(Infinity),rgba=new Uint32Array(W*H);let M,focusX,focusY,model,left,right,topEdge,bottom;',
-    skin,vertex,mesh,tri,shadeFace,bounds,'('+actorKernel.toString()+')()'
+    skin,vertex,mesh,courtMaterial,tri,shadeFace,bounds,'('+actorKernel.toString()+')()'
    ].join('\n')
    const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
    try{actorThread=new Worker(url)}finally{URL.revokeObjectURL(url)}

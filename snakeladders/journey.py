@@ -7,8 +7,11 @@ out.mkdir(exist_ok=True)
 with sync_playwright() as p:
  b=launch(p)
  for mode in ['Classic','Adventure']:
-  t=page(b)
-  t.set_viewport_size(dict(width=390,height=844))
+  t=b.new_page(viewport=dict(width=390,height=844))
+  t.route('https://board.test/**',lambda r:r.fulfill(path=r.request.url.split('/')[-1]))
+  t.goto('https://board.test/index.html')
+  t.wait_for_function('ready&&rendered>0')
+  t.wait_for_timeout(600)
   errors=[]
   t.on('pageerror',lambda err:print(err,flush=True) or errors.append(str(err)))
   t.evaluate("""()=>{window.timings=[];const original=paint;paint=function(...args){original(...args);if(busy&&action!=='idle')timings.push([state.revision,action,u,performance.now()])}}""")
@@ -49,7 +52,15 @@ with sync_playwright() as p:
   session.send('Page.stopScreencast')
   (out/(mode+'-frames.json')).write_text(json.dumps(t.evaluate('timings')))
   assert not errors,errors
-  (folder/'seq').write_text(''.join(f"file '{j}.jpg'\noption framerate 1000\nduration {max(.001,y-x)}\n" for j,(x,y) in enumerate(zip(times,times[1:]+[times[-1]+.1]))))
+  # Chromium may send a stale surface before the first full viewport frame.
+  import struct
+  def size(j):
+   raw=(folder/f'{j}.jpg').read_bytes()
+   at=raw.index(b'\xff\xc0')
+   return struct.unpack('>HH',raw[at+5:at+9])
+  first=next(j for j in range(len(times)) if size(j)==(844,390))
+  assert first<4 and all(size(j)==(844,390) for j in range(first,len(times)))
+  (folder/'seq').write_text(''.join(f"file '{j}.jpg'\noption framerate 1000\nduration {max(.001,y-x)}\n" for j,(x,y) in enumerate(zip(times,times[1:]+[times[-1]+.1])) if j>=first))
   subprocess.run(['ffmpeg','-loglevel','error','-y','-f','concat','-safe','0','-i',mode+'/seq','-fps_mode','vfr','-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast','-crf','15','-movflags','faststart',str(out/(mode+'.mp4'))],check=True)
   print(mode,'menu to victory passed',flush=True)
   t.close()

@@ -274,7 +274,10 @@ function enterCourt(climb){
  viewport.dataset.event=climb?'climb':'strike'
  viewport.dataset.title=climb?'Royal ascent':'Cobra strike'
  viewport.dataset.route=(climb?route[0]:pos)+'  →  '+route[1]
- fig.style.transform='scale(1.42)'
+ // Extend the vertical field to the edges of the portrait display.
+ const ratio=climb?Math.max(1,viewport.clientHeight/(fig.clientHeight*1.42)):1
+ lens.vertical=lens.scale/ratio
+ fig.style.transform='scale(1.42,'+(1.42*ratio)+')'
  bg.clearRect(0,0,W,H)
  left=W;right=0;topEdge=H;bottom=0
  rgba.fill(0);depth.fill(Infinity)
@@ -294,11 +297,24 @@ function paintCourt(now,pose,actor){
   const map=pose[5]
   sample(pose[0],0,split)
   const pivot=anchor(0,0,0,.9)
-  lens.center=map(...pivot,true)
+  // As the climber stands upright, rotate the torso about the top rung.
+  // Both boot anchors remain in the ladder frame through the release.
+  const angle=.87*ease(limit((u-.809)/.131))
+  const A=shot.A,B=shot.B,dx=B[0]-A[0],dy=B[1]-A[1],len=Math.hypot(dx,dy)
+  if(angle){
+   const C=Math.cos(angle),S=Math.sin(angle)
+   pose[5]=(x,y,z)=>{
+    const p=map(x,y,z,true),h=Math.max(0,p[2]-.25)
+    const d=h*S
+    return [p[0]+dx*d/len,p[1]+dy*d/len,p[2]+h*(C-1)]
+   }
+  }
+  lens.center=pose[5](...pivot,true)
   // Hold a little space above the crest during the dismount.
   lens.center[2]+=.12+.18*ease(limit((u-.80)/.20))
   for(let j=18;j<model.parts.length;j++){
    const [v,f,p,o]=model.parts[j]
+   o.rest=v;o.wood=p[0][0]===105||p[0][0]===142
    for(let i=0;i<v.length;i+=6){
     vertex(o,i,...map(v[i],v[i+1],v[i+2]))
     bounds(o,i)
@@ -308,7 +324,9 @@ function paintCourt(now,pose,actor){
   livePath=null
  }else{
   livePath=paths[state.config.snakes.indexOf(route)]
-  softPatch(540,765,295,37,0,'#170b04c7')
+  const point=pose[2],lensX=point[4]-lens.center[0],lensY=point[5]-lens.center[1]
+  softPatch(540+lens.scale*(.53*lensX+.848*lensY),480+lens.scale*(.98*lens.center[2]+.17*lensX-.106*lensY),130,21,0,'#100701f2')
+  softPatch(595,786,305,40,0,'#170b04df')
  }
  render(now,...pose,actor)
 }

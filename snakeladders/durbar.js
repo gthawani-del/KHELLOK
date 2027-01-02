@@ -10,7 +10,16 @@ function showHome(saved=true){
 function syncTray(){
  $('tray').classList.toggle('choice',!!pending&&!busy)
  const d=Number(pending||$('die').textContent.split('→').pop())||5
- $('die').dataset.face='⚀⚁⚂⚃⚄⚅'[d-1]
+ const face=$('die')
+ face.setAttribute('aria-label','Die '+d)
+ const dots=[[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][d-1]
+ face.querySelectorAll('i').forEach(dot=>dot.remove())
+ for(const n of dots){
+  const dot=document.createElement('i')
+  dot.style.left=(22+28*(n%3))+'%'
+  dot.style.top=(22+28*Math.floor(n/3))+'%'
+  face.append(dot)
+ }
 }
 function celebrate(){
  clearTimeout(timer)
@@ -44,6 +53,17 @@ let menuOrigin=false
 function setupFlow(home){
  menuOrigin=home
  if(home)$('home').close()
+ if(!zoom){
+  const snapshot=document.createElement('canvas')
+  snapshot.width=540;snapshot.height=480
+  const ctx=snapshot.getContext('2d')
+  for(const layer of [back,front])ctx.drawImage(layer,0,0,540,480)
+  const src=snapshot.toDataURL('image/webp',.9)
+  for(const box of document.querySelectorAll('.boardArt')){
+   const image=new Image();image.src=src;image.alt='Current board'
+   box.replaceChildren(image)
+  }
+ }
  launchSetup()
  pageAt(0)
 }

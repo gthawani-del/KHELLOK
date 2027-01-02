@@ -69,6 +69,33 @@ async function loadCobra(){
  headRest=new Int16Array(bytes,n*2,m)
  maps=new Uint8Array(bytes,2*(n+m))
  if(maps.length!==256*256*8*3)throw Error('Invalid cobra bake')
+ finishScales(maps)
+}
+// Bake small overlapping keratin plates into the existing UVs once at load.
+// U wraps around the animal, so the seam must repeat over an integer cell count.
+function finishScales(atlas){
+ const byte=x=>Math.max(0,Math.min(255,Math.round(x)))
+ for(let part=0;part<3;part++)for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+  const i=8*(65536*part+256*y+x)
+  const row=y*[32,36,16][part]/256
+  const col=x*[24,38,20][part]/256+.5*(Math.floor(row)&1)
+  const u=col-Math.floor(col)-.5,v=row-Math.floor(row)
+  const curve=v-.63*u*u
+  const seam=curve-Math.floor(curve)
+  const hash=(Math.imul((Math.floor(col)+43*Math.floor(row)+71*part),2654435761)>>>24)/255
+  const width=part===2?.085:.13
+  const groove=Math.max(0,1-Math.min(seam,1-seam)/width)
+  const lip=Math.max(0,1-Math.abs(seam-.18)*9)
+  const relief=(part===1&&atlas[i+1]>124?.52:1)
+  const tone=.96+.13*(hash-.5)+relief*(.18*lip-.34*groove)
+  atlas[i]=byte(atlas[i]*tone*1.035)
+  atlas[i+1]=byte(atlas[i+1]*tone)
+  atlas[i+2]=byte(atlas[i+2]*tone*.94)
+  atlas[i+3]=byte(atlas[i+3]+relief*u*(24+28*groove))
+  atlas[i+4]=byte(atlas[i+4]+relief*(lip*14-groove*22))
+  atlas[i+5]=Math.max(68,byte(atlas[i+5]+36*groove-18*lip+16*(hash-.5)))
+  atlas[i+6]=byte(atlas[i+6]*(1-.17*groove))
+ }
 }
 let nearCull=false
 const basis=new Float32Array(12*18000)
@@ -110,12 +137,12 @@ function snakeFace(a,b,c,skin){
    const F=.044
    const r4=rim*rim*rim*rim,h3=nh*nh*nh
    // Warm sun plus a cool strip of sky reflected along the curved scales.
-   const spec=occ*(Math.min(104,555*F*a2*vis/(4*Math.PI*d*d))+23*r4*r4*rim+11*h3*h3)
+   const spec=occ*(Math.min(91,510*F*a2*vis/(4*Math.PI*d*d))+23*r4*r4*rim+11*h3*h3)
    const sky=Math.max(0,.045*nx-.16*ny+.986*nz)
    const s2=sky*sky,s4=s2*s2,s8=s4*s4,s16=s8*s8
    // Grazing scales reflect a wider sky band than face-on scales.
    const edge=1-nv,edge2=edge*edge
-   const sheen=occ*(1-rough)*(39*s16*s16+29*s4+76*edge2*edge2*(.5+.5*nz))
+   const sheen=occ*(1-rough)*(48*s16*s16+23*s4+54*edge2*edge2*(.5+.5*nz))
    r=maps[tex]*(diffuse+.18*bounce)+spec+sheen*.99
    gg=maps[tex+1]*(diffuse*.965+.10*bounce)+spec*.94+sheen*.87
    bb=maps[tex+2]*(diffuse*.90+.06*bounce)+spec*.72+sheen*.69
@@ -195,7 +222,7 @@ function cobra(p,part="full"){
  }
  // Folded ribs widen towards the skull. The pale ventral scutes and
  // dark ocelli follow the surface rather than being screen-space decals.
- const width=.415+.102*alert+.026*Math.sin(phase*.88-.35)+.045*jaw
+ const width=.43+.145*alert+.026*Math.sin(phase*.88-.35)+.045*jaw
  // Shared row terms stay constant around each hood ring.
  let widthScale,breathDepth,drift,bow,shade
  surface(near?72:36,near?80:40,2,0,(t,f)=>{
@@ -210,7 +237,7 @@ function cobra(p,part="full"){
   const x=hoodRest[at]/16000*widthScale
   const d=hoodRest[at+1]/16000+breathDepth*Math.sin(f*TAU)
   // Roll the flared ribs towards the gaze. Fold the outer edges back.
-  const m=d-.084+.028*(1-t)-.45*x*sy*t
+  const m=d-.084+.028*(1-t)-.45*x*sy*t+.15*x*bow
   const xx=mix(base[0],T[0],t)+S*(x+drift)+sy*.16*t*t
   const yy=mix(base[1],T[1],t)-m*.72+.17*bow+.155*t*t*t
   const zz=mix(base[2],T[2],t)+m*.82-.105*bow
@@ -226,10 +253,10 @@ function cobra(p,part="full"){
   const at=3*(Math.round(t*48)*49+Math.round(f*48))
   joint(headRest[at]/16000,headRest[at+1]/16000,headRest[at+2]/16000,upper,hide,f,t)
  })
- surface(24,24,0,.35,(t,f)=>{
+ surface(32,36,0,.26,(t,f)=>{
   const at=3*(Math.round(t*48)*49+Math.round(f*48))
-  joint(headRest[at]/17500,headRest[at+1]/16800,-headRest[at+2]/28500,lower,Math.sin(f*TAU)<0?[112,41,39]:belly,0,0,
-    Math.sin(f*TAU)<0?.41+.50*t+.17*Math.cos(4*TAU*f):.92)
+  joint(headRest[at]/17500,headRest[at+1]/16800,-headRest[at+2]/28500,lower,Math.sin(f*TAU)<0?[126,47,39]:[224,182,112],0,0,
+    Math.sin(f*TAU)<0?.41+.50*t+.17*Math.cos(4*TAU*f):.81+.11*Math.cos(18*TAU*t+.9*Math.cos(TAU*f))+.065*Math.cos(10*TAU*f))
  })
  function oval(x,y,z,rx,ry,rz,col,shine=.6,angle=upper){
   surface(8,14,0,shine,(t,f)=>{
@@ -241,10 +268,11 @@ function cobra(p,part="full"){
  for(const side of [-1,1]){
   // Lateral cornea, dark round pupil and reflected catchlight.
   const x=side*.169
+  oval(x-side*.01,-.253,.092,.048,.062,.031,[86,51,23],.22)
   oval(x,-.258,.070,.041,.046,.038,dark)
-  oval(x+side*.011,-.269,.080,.034,.037,.032,[166,102,43],.21)
-  oval(x+side*.021,-.280,.086,.022,.026,.022,ink,.11)
-  oval(x+side*.034,-.292,.101,.005,.006,.005,[255,247,225],-1)
+  oval(x+side*.011,-.269,.080,.034,.037,.032,[210,139,52],.32)
+  oval(x+side*.021,-.280,.086,.022,.025,.023,ink,.48)
+  oval(x+side*.034,-.292,.101,.006,.007,.006,[255,247,225],-1)
   oval(side*.108,-.435,.059,.021,.024,.012,[48,30,19])
   oval(side*.113,-.443,.066,.010,.015,.008,ink)
   if(jaw>.11)surface(10,9,0,.45,(t,f)=>{

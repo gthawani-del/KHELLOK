@@ -260,7 +260,7 @@ function courtCamera(a,b,climb){
  const up=climb?world(.76837491,0,.64):[-.169599528,.106,.979795897]
  const eye=right.map((_,i)=>right[(i+1)%3]*up[(i+2)%3]-right[(i+2)%3]*up[(i+1)%3])
  const center=climb?a.slice():[(a[0]+b[0])*.5,(a[1]+b[1])*.5+.27,1.04+a[2]*.4]
- return {center,right,up,eye,scale:climb?302:Math.min(286,590/(Math.hypot(a[0]-b[0],a[1]-b[1])+1.05))}
+ return {center,right,up,eye,scale:climb?310:Math.min(320,655/(Math.hypot(a[0]-b[0],a[1]-b[1])+1.05))}
 }
 // End math
 const viewport=document.createElement('div')

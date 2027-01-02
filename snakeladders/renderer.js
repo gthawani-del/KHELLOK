@@ -127,6 +127,7 @@ function prepare(){
 }
 function warrior(seat,frame,offset,angle,scale,transform){
  sample(frame,0,split)
+ refinePose(frame)
  const C=Math.cos(angle),S=Math.sin(angle),palette=characterPalette(seat)
  const height=scale*characterScale(seat)
  for(const part of model.parts.slice(0,15).concat(extras[kit(seat)],costume(seat))){
@@ -325,6 +326,7 @@ function prepareActor(){
 }
 function actorJob(frame,offset,angle){
  sample(frame,0,split)
+ refinePose(frame)
  return new Promise(done=>{
   reply=done
   try{actorThread.postMessage({pose:M,zoom,fx:focusX,fy:focusY,offset,angle})}
@@ -345,3 +347,4 @@ function mergeActor({x,y,w,h,z,pixel}){
   for(let n=0;n<w;n++,i++,k++)if(z[i]<depth[k])rgba[k]=pixel[i]
  }
 }
+

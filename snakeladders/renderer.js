@@ -97,7 +97,7 @@ function vertex(o,i,x,y,z){
  const p=model.camera,d=p[13]*y+p[14]*z+p[15]
  o[i]=540+540*p[0]*x/d
  o[i+1]=540-540*(p[5]*y+p[6]*z+p[7])/d
- if(zoom){o[i]=o[i]*3-focusX*2;o[i+1]=o[i+1]*3-focusY*2}
+ if(zoom){o[i]=o[i]*zoom-focusX*(zoom-1);o[i+1]=o[i+1]*zoom-focusY*(zoom-1)}
  o[i+2]=d;o[i+3]=x;o[i+4]=y;o[i+5]=z
 }
 function mesh(o,f,p){
@@ -179,7 +179,7 @@ function beginLayer(){
   bg.clearRect(0,0,W,H)
   // Paint the original full-resolution shadows once underneath the cached meshes.
   g.clearRect(0,0,W,H);g.save()
-  if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
+  if(zoom)g.setTransform(zoom,0,0,zoom,-focusX*(zoom-1),-focusY*(zoom-1))
   lightCourt()
   for(let i=0;i<state.players.length;i++){
    if(i!==state.active)pawnShadow(location3(state.players[i].square))
@@ -268,7 +268,7 @@ function actorKernel(){
    for(let j=y;j<y+h;j++)depth.fill(Infinity,j*W+x,j*W+x+w)
   }
   left=W;right=0;topEdge=H;bottom=0
-  zoom=data.zoom;M=data.pose;focusX=data.fx;focusY=data.fy
+  model.camera=data.camera;zoom=data.zoom;M=data.pose;focusX=data.fx;focusY=data.fy
   const C=Math.cos(data.angle),S=Math.sin(data.angle),offset=data.offset
   for(const part of parts){
    skin(part)
@@ -329,7 +329,7 @@ function actorJob(frame,offset,angle){
  refinePose(frame)
  return new Promise(done=>{
   reply=done
-  try{actorThread.postMessage({pose:M,zoom,fx:focusX,fy:focusY,offset,angle})}
+  try{actorThread.postMessage({pose:M,camera:model.camera,zoom,fx:focusX,fy:focusY,offset,angle})}
   catch{stopActor()}
  })
 }
@@ -347,4 +347,5 @@ function mergeActor({x,y,w,h,z,pixel}){
   for(let n=0;n<w;n++,i++,k++)if(z[i]<depth[k])rgba[k]=pixel[i]
  }
 }
+
 

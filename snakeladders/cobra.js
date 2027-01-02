@@ -3,6 +3,12 @@ const TAU=Math.PI*2
 let relocation=null
 const blend3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
 const lacquer=[[96,63,36],[75,69,42],[112,70,38],[70,53,39]]
+// Midpoint between the two fang tips, using the same hinge as the head mesh.
+function fangOffset(jaw,pitch,size){
+ const a=-.36*.93*Math.max(0,jaw-.026),c=Math.cos(a),s=Math.sin(a)
+ const y=1.12*(-.356*c+.116*jaw*s),z=1.34*(-.356*s-.116*jaw*c)
+ return [0,size*(y*Math.cos(pitch)+z*Math.sin(pitch)),size*(z*Math.cos(pitch)-y*Math.sin(pitch))]
+}
 function snakePose(k,now){
  const pair=state.config.snakes[k],head=pair[0],tail=pair[1]
  const moving=action==='roam'&&relocation.index===k
@@ -24,10 +30,19 @@ function snakePose(k,now){
  const sway=.115*Math.sin(phase)+.043*Math.sin(phase*1.69)
  const recoil=strike?pulse(.64,.84,.85,1):0
  const pivot=[B[0]+shift+sway,B[1]+(head>90?.24:.66)+.18*coil+.085*recoil,1.24+.16*alert+.052*breath+.13*coil-.05*recoil]
- const aim=blend3(pivot,[victim[0],victim[1]+.43,victim[2]+.89],lunge)
+
  const track=(strike||swallow?0:alert)*limit(Math.abs(victim[0]-B[0])*2)*limit(2-Math.abs(pos-head)*.5)
  const yaw=(mix((k%2?1:-1)*.61,Math.sign(victim[0]-B[0])*.72,track)+.105*Math.sin(phase*.73+.55))*(1-lunge)
  const pitch=.686+.037*Math.cos(phase*.8)-.476*lunge
+ let aim=pivot
+ if(lunge){
+  const frame=169+23*limit(u*2)
+  sample(frame,0,split);refinePose(frame)
+  const chest=anchor(1,0,.13,1.31)
+  const tip=fangOffset(jaw,pitch,size)
+  aim=blend3(pivot,[victim[0]+1.6+chest[0],victim[1]-3.32+chest[1]-tip[1],
+   victim[2]+characterScale(state.active)*chest[2]-tip[2]],lunge)
+ }
  const base=[B[0]+shift+.12,B[1]+(head>90?-.59:-.17),.55]
  const dx=base[0]-A[0],dy=base[1]-A[1],len=Math.hypot(dx,dy)||1
  function body(t){
@@ -309,3 +324,4 @@ function castShadow(p,bodyOnly=false){
  haze.addColorStop(0,'rgba(41,14,1,.48)');haze.addColorStop(.65,'rgba(51,22,6,.32)');haze.addColorStop(1,'rgba(49,19,5,0)')
  g.fillStyle=haze;g.fillRect(-56,-56,112,112);g.restore()
 }
+

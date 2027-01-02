@@ -49,24 +49,26 @@ async function playTurn(replace=false){
  }
  pending=null
  const result=Rules.turn(state,d,Math.random,discard)
- // Zoom is opt-in. Longer rolls and ladders need the full board.
- if(zoom&&(!result.snake||result.ladder||d>2||Math.abs(result.snake[0]-pos)>2)){
-  setZoom(false)
-  paint(performance.now())
- }
+ if(zoom){setZoom(false);paint(performance.now())}
  await save(result.state)
  $('die').textContent=discard?discard+'→'+d:d
  message.textContent=name+' rolled '+d+(result.over?' · Exact roll required.':' · Heading to '+result.landed+'.')
  const pace=speed()
  const rollPause=Math.max(100,350/pace)
- const preload=zoom&&result.snake&&!result.over
+ const preload=(result.snake||result.ladder)&&!result.over
  const strikeDuration=Math.max(780,1900/pace)
  const bite=preload&&!result.ladder?{route:result.snake,steps:Math.ceil(strikeDuration*.03),poses:new Map()}:null
  if(!preload)await wait(rollPause)
  if(result.over)await wait(Math.max(280,700/pace))
  while(pos<result.landed){
   origin=pos;target=pos+1
-  await animate('walk',Math.max(78,420/pace),preload&&pos===state.players[actor].square?rollPause:0,target===result.landed?bite:null)
+  const final=preload&&target===result.landed
+  if(final){
+   if(result.ladder)openShot(result.ladder,true)
+   else openShot([origin,result.snake[0]],false)
+   action="walk";u=0;paint(performance.now())
+  }
+  await animate('walk',Math.max(78,(final?850:420)/pace),preload&&pos===state.players[actor].square?rollPause:0,target===result.landed?bite:null)
   pos++;hud()
  }
  let note=result.over?'stayed on '+pos:'reached '+pos
@@ -77,14 +79,16 @@ async function playTurn(replace=false){
   pos=result.top;hud();note='climbed to '+pos
  }
  if(result.snake){
+  if(result.ladder)openShot([pos,result.snake[0]],false)
   route=result.snake
   message.textContent=name+' bitten on '+pos+' · Hold on!'
   await animate('strike',strikeDuration,0,null,bite?.poses)
   message.textContent='The cobra releases '+name+' onto its back · Sliding to '+result.end+'.'
-  if(zoom)setZoom(false)
+  closeShot()
   await animate('swallow',Math.max(1060,2600/pace))
   note='bitten on '+pos+' → '+result.end
  }
+ closeShot()
  pos=result.end;action='idle';paint(performance.now());hud()
  await wait(Math.max(170,450/pace))
  if(result.roam){
@@ -118,3 +122,4 @@ async function boot(){
  ready=true;refresh();requestAnimationFrame(loop)
 }
 boot().catch(e=>{message.textContent='Cannot start the game. Serve the folder over HTTP.';console.error(e)})
+

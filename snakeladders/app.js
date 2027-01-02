@@ -3,6 +3,7 @@ const dialog=$('settings'),button=$('roll'),message=$('msg')
 const speed=()=>Number($('speed').value),wait=ms=>new Promise(r=>setTimeout(r,ms))
 let state,pending=null,timer,ready=false,saveOK=true
 function hud(){
+ $('banner').textContent=names[state.active]+'’s turn'
  const c=state.config,i=state.active
  $('players').replaceChildren(...state.players.map((p,k)=>{
   const el=document.createElement('div')
@@ -21,20 +22,21 @@ async function save(snapshot=state){
  try{await Store.save(snapshot,pending);saveOK=true}catch{saveOK=false}
 }
 function controls(){
- clearTimeout(timer)
+ clearTimeout(timer);syncTray()
  const won=state.winner!==null,bot=state.config.seats[state.active]!=='human'
  $('setup').disabled=busy
+ $('pause').disabled=busy
  button.disabled=busy||(!won&&bot)
- button.textContent=won?'Play again':busy?'Moving…':bot?'CPU turn':pending?'Keep '+pending:'Roll dice'
+ button.textContent=won?'Play again':busy?'Moving…':bot?'CPU turn':pending?'Keep '+pending:'Roll'
  $('redo').hidden=busy||!pending||bot
- if(!busy&&!won&&bot&&!dialog.open)timer=setTimeout(()=>playTurn(),Math.max(360,1300/speed()))
+ if(!busy&&!won&&bot&&!document.querySelector('dialog[open]'))timer=setTimeout(()=>playTurn(),Math.max(360,1300/speed()))
 }
 function refresh(){
  pos=state.players[state.active].square;action='idle';busy=false
- hud();paint(performance.now());controls()
+ hud();paint(performance.now());controls();if(state.winner!==null&&!$('home').open)celebrate()
 }
 async function playTurn(replace=false){
- if(busy||dialog.open)return
+ if(busy||document.querySelector('dialog[open]'))return
  if(state.winner!==null)return newMatch(Rules.initialConfig(state))
  busy=true;controls()
  const actor=state.active,skill=state.config.seats[actor],name=names[actor]
@@ -52,6 +54,7 @@ async function playTurn(replace=false){
  if(zoom){setZoom(false);paint(performance.now())}
  await save(result.state)
  $('die').textContent=discard?discard+'→'+d:d
+ syncTray()
  message.textContent=name+' rolled '+d+(result.over?' · Exact roll required.':' · Heading to '+result.landed+'.')
  const pace=speed()
  const rollPause=Math.max(100,350/pace)
@@ -119,7 +122,6 @@ async function boot(){
  state=saved?.match??Rules.create();pending=saved?.pending??null
  $('die').textContent=pending??state.last?.die??'–'
  message.textContent=pending?'Resume your choice. Keep the roll or reroll.':saved?'Match restored on this device.':'Roll to start. Tap the board to zoom.'
- ready=true;refresh();requestAnimationFrame(loop)
+ ready=true;showHome(!!saved);refresh();requestAnimationFrame(loop)
 }
-boot().catch(e=>{message.textContent='Cannot start the game. Serve the folder over HTTP.';console.error(e)})
 

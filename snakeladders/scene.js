@@ -14,6 +14,72 @@ function project(x,y,z=0){
  const p=model.camera,d=p[13]*y+p[14]*z+p[15]
  return [540+540*p[0]*x/d,540-540*(p[5]*y+p[6]*z+p[7])/d]
 }
+function anchor(b,x,y,z){
+ return [0,4,8].map(i=>{
+  const j=b*12+i
+  return M[j]*x+M[j+1]*y+M[j+2]*z+M[j+3]
+ })
+}
+// Rung centres in the exported ladder frame. Each transfer lasts nine frames.
+function contactPose(frame,seat,fold=0){
+ if(fold){
+  // Fold both legs forward at the hips and back at the knees.
+  function hinge(b,p,a){
+   const c=Math.cos(a),s=Math.sin(a)
+   for(let i=b*12;i<b*12+4;i++){
+    const x=M[i]-(i%4===3?p[0]:0),z=M[i+8]-(i%4===3?p[2]:0)
+    M[i]+=x*(c-1)-s*z;M[i+8]+=x*s+z*(c-1)
+   }
+  }
+  for(const side of [-1,1]){
+   const b=side<0?10:12,shoe=side<0?14:15
+   const hip=anchor(b,0,side*.1,.88),knee=anchor(b,0,side*.1,.49)
+   for(const j of [b+1,shoe])hinge(j,knee,-.69*fold)
+   for(const j of [b,b+1,shoe])hinge(j,hip,1.36*fold)
+  }
+ }
+ if(frame>109)return
+ const tick=(frame-1)/9,step=Math.floor(tick),q=tick-step
+ const len=Math.hypot(3.04,2.77)
+ for(const side of [-1,1])for(const hand of [true,false]){
+  const release=1-ease(limit((tick-(hand?10:11))))
+  if(!release)continue
+  const b=hand?(side<0?6:8):(side<0?14:15)
+  const pt=anchor(b,hand?0:.025,side*(hand?.23:.1),hand?.78:0)
+  const first=hand?side<0:side>0
+  const n=k=>Math.min(12,hand?(first?2:3)+2*Math.floor((k+(first?1:0))/2):Math.max(0,2*Math.floor((k+(first?1:0))/2)-(first?1:0)))
+  const from=n(step),to=n(step+1),r=mix(from,to,ease(q))
+  const lateral=-side*(hand?.246:.11)
+  const goal=[.5-3.04*r/12+2.77*lateral/len,.5+2.77*r/12+3.04*lateral/len,
+    ((hand?.133:.125)+.011*r+(from===to?0:(hand?.09:.115)*Math.sin(Math.PI*q)**2))/characterScale(seat)]
+  // Fade the correction to zero at the elbow or knee.
+  for(let i=0;i<3;i++){
+   const d=(goal[i]-pt[i])*release,j=b*12+i*4
+   if(hand){M[j+3]+=d*1.12/.34;M[j+2]-=d/.34}
+   else{M[j+3]+=d;const calf=(b===14?11:13)*12+i*4;M[calf+3]+=d*.49/.39;M[calf+2]-=d/.39}
+  }
+ }
+}
+// Invert cumulative distance so tight curves do not accelerate the pawn.
+const slides=new WeakMap()
+function slideT(pair,path,u){
+ let lengths=slides.get(pair)
+ if(!lengths){
+  lengths=new Float64Array(129)
+  let a=path.body(1)
+  for(let i=1;i<=128;i++){
+   const b=path.body(1-i/128)
+   lengths[i]=lengths[i-1]+Math.hypot(...b.slice(0,3).map((v,j)=>v-a[j]))
+   a=b
+  }
+  slides.set(pair,lengths)
+ }
+ const ramp=.18
+ const d=(u<ramp?u*u/(2*ramp):u>1-ramp?1-ramp-(1-u)**2/(2*ramp):u-ramp/2)*lengths[128]/(1-ramp)
+ let i=1
+ while(i<128&&lengths[i]<d)i++
+ return (i-1+limit((d-lengths[i-1])/(lengths[i]-lengths[i-1])))/128
+}
 function actorPose(now,u,paths,move=action,square=pos,pair=route){
  let transform=null;const loc=location3(square),idle=144+19*Math.sin(now*.0018)
  let a=169,b=idle,x=loc[0]+1.6,y=loc[1]-3.32,z=loc[2]+.009*Math.sin(now*.004),turnAngle=0,reach=0
@@ -31,14 +97,22 @@ function actorPose(now,u,paths,move=action,square=pos,pair=route){
  }
  if(move==='strike'||move==='swallow'){
   const slide=move==='swallow',path=paths[state.config.snakes.indexOf(pair)]
-  const catchUp=slide?1:ease(limit((u-.48)/.52))
-  const travel=slide?ease(u):0
+  const catchUp=slide?1:ease(limit((u-.61)/.39))
+  const travel=slide?slideT(pair,path,u):0
   const [sx,sy,sz,r]=path.body(1-travel)
-  const lift=(sz+r+.045)*(1-ease(limit((travel-.89)/.11)))
-  a=169+23*(slide?1:limit(u*2))*(1-ease(limit((travel-.82)/.18)))
-  x=mix(loc[0],sx,catchUp)+1.6
-  y=mix(loc[1],sy-.085*(1-travel),catchUp)-3.32
-  z=mix(loc[2],lift,catchUp)+.13*Math.sin(Math.PI*catchUp)
+  const settle=ease(limit((travel-.86)/.14))
+  const fold=catchUp*(1-settle)
+  const ahead=path.body(Math.max(0,.95-travel)),behind=path.body(Math.min(1,1.05-travel))
+  const heading=Math.atan2(path.A[1]-path.B[1],path.A[0]-path.B[0])
+  const bend=Math.atan2(ahead[1]-behind[1],ahead[0]-behind[0])-heading
+  turnAngle=fold*(heading+.68*Math.sin(bend))
+  const px=mix(loc[0],sx,catchUp),py=mix(loc[1],sy,catchUp)
+  const c=Math.cos(turnAngle),s=Math.sin(turnAngle)
+  a=169+23*(slide?1:limit(u*2))*(1-settle)
+  x=px+1.6*c+3.32*s
+  y=py+1.6*s-3.32*c
+  z=mix(loc[2],(sz+r-.43*characterScale(state.active))*(1-settle),catchUp)+.09*Math.sin(Math.PI*catchUp)+.28*settle*(1-settle)
+  return [a,b,[x,y,z,fold,px,py],turnAngle,reach,transform]
  }
  return [a,b,[x,y,z],turnAngle,reach,transform]
 }
@@ -105,8 +179,8 @@ function activeShadow(loc,pose){
   return pawnShadow(path,.16*Math.sin(Math.PI*u))
  }
  if(action==='strike'||action==='swallow'){
-  const [x,y,z]=pose[2]
-  return pawnShadow([x-1.6,y+3.32],Math.max(0,z))
+  const [,,z,,x,y]=pose[2]
+  return pawnShadow([x,y],Math.max(0,z))
  }
  pawnShadow(loc)
 }

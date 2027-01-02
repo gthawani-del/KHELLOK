@@ -220,7 +220,7 @@ function paint(now,actor=null){
 }
 let idleActor
 function loop(t){
- if(!busy&&t-last>=32){
+ if(!busy&&!document.querySelector('dialog[open]')&&t-last>=32){
   const idle=zoom&&parallelReady&&actorKey===state&&!state.players.some((p,i)=>i!==state.active&&p.square===pos)
   const ready=idle&&idleActor?.match===state&&idleActor.fx===focusX&&idleActor.fy===focusY&&(pos===83||Math.abs(t-idleActor.time)<34)
   const prior=ready?idleActor.actor:null
@@ -264,7 +264,7 @@ function closeShot(){
 }
 function openShot(pair,climb){
  closeShot()
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ if($('camera').value==='fixed'||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const original=model.camera
  // Leave the sandstone plane fixed. Project height more strongly, then
  // foreshorten the entire stage so floor artwork and shadows stay registered.

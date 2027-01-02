@@ -49,11 +49,50 @@ function lookFor(i){
   shell(bone,[[x,y,z-r,0,0,c],[x,y,z,r,r,c],[x,y,z+r,0,0,c]],6)
  }
  // Tapered curled moustache, dark for the warrior and grey for the king.
+ materials.push([129,70,48],[224,158,111],[32,21,18],[239,214,172],tint(steel,.52),tint(cloth,.79),tint(cloth,1.16))
+ // Cheek planes, brows and deep-set eyes under the wrap.
+ for(const side of [-1,1]){
+  const y=side*.036
+  shell('WHead',[[.085,y,1.579,.013,.012,10],[.093,y,1.605,.021,.027,10],
+   [.095,y,1.622,.019,.026,11],[.092,y,1.635,.013,.022,10]],8)
+  shell('WHead',[[.101,y,1.633,0,0,10],[.106,y,1.639,.009,.017,13],
+   [.102,y,1.645,0,.018,10],[.108,y,1.65,.011,.024,12],[.097,1.2*y,1.659,0,.014,12]],8)
+  gem('WHead',.115,y,1.639,.0065,12)
+  gem('WHead',.12,y-.002,1.642,.0025,13)
+ }
+ shell('WHead',[[.111,0,1.594,.01,.016,10],[.128,0,1.61,.016,.014,10],
+  [.114,0,1.644,.009,.008,11],[.1,0,1.656,0,0,11]],8)
  for(const sign of [-1,1]){
   shell('WHead',[[.113,.017*sign,1.521,0,0,6],[.115,.031*sign,1.534,.012,.038,6],
    [.111,.058*sign,1.545,.009,.024,6],[.10,.083*sign,1.565,0,0,6]],6)
  }
  if(who===0){
+  // Diagonal dyed silk pleats over the crest, with a gilt selvedge.
+  for(let j=0;j<4;j++){
+   const z=1.693+j*.036,r=.158-.003*j*j
+   const start=v.length
+   shell('WHead',[[-.01,0,z,r-.007,r-.009,15],[-.01,0,z+.013,r,r-.003,j===0?2:16],
+    [-.01,0,z+.034,r-.004,r-.007,0]],24)
+   for(let k=start;k<v.length;k+=6)v[k+2]+=v[k+1]*.19
+  }
+  // Overlapping blued shoulder plates and brass rivets.
+  for(const side of [-1,1]){
+   const bone='WUpper'+side,y=side*.219
+   for(let j=0;j<3;j++){
+    const z=1.278+.051*j,r=.114-.009*j
+    shell(bone,[[0,y,z,r,r,14],[0,y,z+.012,r+.003,r+.003,2],
+     [0,y,z+.049,r-.004,r-.005,4],[0,y,z+.078,j===2?0:r-.02,j===2?0:r-.02,5]],14)
+    for(const a of [.55,1.57,2.59])gem(bone,r*Math.cos(a),y+side*r*Math.sin(a),z+.026,.009,2)
+   }
+  }
+  shell('WChest',[[0,0,1.09,.17,.168,3],[0,0,1.115,.176,.174,2],
+   [0,0,1.275,.185,.204,4,.07],[0,0,1.37,.175,.197,5,.045],
+   [0,0,1.427,.132,.14,4],[0,0,1.445,.105,.107,2]],24)
+  for(let j=-4;j<=4;j++){
+   const a=j*.34
+   gem('WChest',.182*Math.cos(a),.202*Math.sin(a),1.263+.05*a*a,j? .012:.036,2)
+  }
+  gem('WChest',.208,0,1.263,.019,7)
   // Crested turban pin and side-worn, fan-shaped silk tail.
   gem('WHead',.157,-.034,1.759,.029,2)
   shell('WHead',[[-.08,.085,1.73,.055,.036,1],[-.145,.124,1.84,.068,.028,0],
@@ -99,4 +138,32 @@ function lookFor(i){
   }
  }
  return lookCache[i]={key,palette:p,parts:[[v,f,materials,new Float32Array(v.length)]]}
+}
+
+// Local pivot rotations preserve planted feet and the exported root trajectory.
+function refinePose(frame){
+ const walk=frame>143&&frame<169
+ if(!walk&&!(frame>169&&frame<192))return
+ const t=walk?(frame-143)/26:(frame-169)/23
+ const envelope=Math.sin(Math.PI*t),swing=envelope*Math.sin(2*Math.PI*t)
+ function turn(bone,axis,z,a){
+  const c=Math.cos(a),s=Math.sin(a)
+  for(let j=bone*12;j<bone*12+12;j+=4){
+   const x=M[j+axis],h=M[j+2]
+   M[j+axis]=x*c-h*s
+   M[j+2]=x*s+h*c
+   M[j+3]+=z*(h-M[j+2])
+  }
+ }
+ turn(1,0,1.05,walk?.055*envelope:-.10*envelope)
+ turn(2,0,1.46,walk?-.035*swing:-.18*envelope)
+ turn(2,1,1.46,.035*swing)
+ turn(3,1,1.68,.09*swing)
+ turn(4,1,1.02,-.08*swing)
+ for(const side of [-1,1]){
+  const upper=side===1?7:5
+  const arc=walk?.098*side*swing:-.14*envelope
+  turn(upper,0,1.38,arc)
+  turn(upper+1,0,1.38,arc)
+ }
 }

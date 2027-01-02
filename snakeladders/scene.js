@@ -122,7 +122,7 @@ function paint(now,actor=null){
  paths=state.config.snakes.map((_,i)=>snakePose(i,now))
  const loc=location3(pos),pose=actorPose(now,u,paths)
  beginLayer()
- g.save();if(zoom)g.setTransform(3,0,0,3,-focusX*2,-focusY*2)
+ g.save();if(zoom)g.setTransform(zoom,0,0,zoom,-focusX*(zoom-1),-focusY*(zoom-1))
  if(livePath){
   if(action==='roam')castShadow(livePath,true)
   castShadow(livePath)
@@ -142,6 +142,7 @@ function paint(now,actor=null){
  activeShadow(loc,pose)
  g.restore()
  render(now,...pose,actor)
+ directShot()
 }
 let idleActor
 function loop(t){
@@ -170,14 +171,61 @@ function lensCenter(){
  if(Math.abs(other[0]-loc[0])>2.2)return loc
  return blend3(loc,other,.55)
 }
-function setZoom(enabled){
+// Camera math
+function pan(x,size,mag){
+ const edge=50*(mag-1)
+ return Math.max(-edge,Math.min(edge,(.5-x/size)*100*mag))
+}
+// End math
+const viewport=document.createElement('div')
+viewport.style.cssText='overflow:hidden;margin:12px 0;border-radius:14px;outline:1px solid #b28c51'
+fig.before(viewport);viewport.append(fig);fig.style.margin='0'
+let shot=null
+function closeShot(){
+ if(!shot)return
+ model.camera=shot.original
+ shot=null
+ fig.style.transform=''
+ setZoom(false)
+}
+function openShot(pair,climb){
+ closeShot()
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const original=model.camera
+ // Leave the sandstone plane fixed. Project height more strongly, then
+ // foreshorten the entire stage so floor artwork and shadows stay registered.
+ model.camera=original.slice()
+ model.camera[6]=2.88
+ const A=location3(pair[0]),B=location3(pair[1])
+ const span=Math.max(Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]))
+ const k=climb?Math.min(2.12,8/(span+1)):span>2?2:3
+ const mid=blend3(A,B,.5)
+ mid[2]+=.94
+ shot={original,A,B,climb}
+ setZoom(k,mid)
+ prepareActor()
+}
+function directShot(){
+ if(!shot)return
+ const {A,B,climb}=shot
+ const hit=action==='strike',q=ease(u)
+ const center=blend3(A,B,climb?(action==='climb'?q:0):hit?.5+.17*Math.sin(Math.PI*q):.25+.2*q)
+ center[2]+=hit?1.12:.91
+ const [x,y]=project(...center)
+ const mag=climb?1.76+.14*Math.sin(Math.PI*(action==='climb'?q:0)):hit?1.47+.22*Math.sin(Math.PI*q):1.31+.16*q
+ const sy=mag*.79
+ const dx=pan(x*zoom-focusX*(zoom-1),W,mag)
+ const dy=pan(y*zoom-focusY*(zoom-1),H,sy)
+ fig.style.transform='translate('+dx+'%,'+dy+'%) scale('+mag+','+sy+')'
+}
+function setZoom(enabled,center=lensCenter()){
  recycleActor(idleActor?.actor)
  idleActor=null
- zoom=enabled;fig.classList.toggle('zoom',zoom)
- const [px,py]=project(...lensCenter())
- const anchor=[limit((px-180)/720)*100,limit((py-160)/640)*100].map(n=>n+'%').join(' ')
- fig.style.backgroundSize=zoom?'300% auto':'cover';fig.style.backgroundPosition=zoom?anchor:'center'
- focusX=limit((px-180)/720)*W;focusY=limit((py-160)/640)*H;cachedConfig=null
+ zoom=enabled===true?3:enabled;fig.classList.toggle('zoom',zoom)
+ const [px,py]=project(...center)
+ const anchor=[limit((px*zoom-W/2)/(W*(zoom-1)))*100,limit((py*zoom-H/2)/(H*(zoom-1)))*100].map(n=>n+'%').join(' ')
+ fig.style.backgroundSize=zoom?zoom*100+'% auto':'cover';fig.style.backgroundPosition=zoom?anchor:'center'
+ focusX=limit((px*zoom-W/2)/(W*(zoom-1)))*W;focusY=limit((py*zoom-H/2)/(H*(zoom-1)))*H;cachedConfig=null
 }
 fig.onclick=()=>{
  if(busy)return
@@ -244,3 +292,4 @@ function animate(name,duration,lead=0,nextBite=null,poses=new Map()){
   requestAnimationFrame(tick)
  })
 }
+

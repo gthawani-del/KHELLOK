@@ -195,6 +195,7 @@ function paintHazards(){
 function paint(now,actor=null){
  paths=state.config.snakes.map((_,i)=>snakePose(i,now))
  const loc=location3(pos),pose=actorPose(now,u,paths)
+ if(model.camera.eye)return paintCourt(now,pose,actor)
  beginLayer()
  g.save();if(zoom)g.setTransform(zoom,0,0,zoom,-focusX*(zoom-1),-focusY*(zoom-1))
  if(livePath){
@@ -250,13 +251,71 @@ function pan(x,size,mag){
  const edge=50*(mag-1)
  return Math.max(-edge,Math.min(edge,(.5-x/size)*100*mag))
 }
+// Orthographic rig. Positive local height points away from the ladder.
+function courtCamera(a,b,climb){
+ const yaw=climb?Math.atan2(b[1]-a[1],b[0]-a[0]):0
+ const c=Math.cos(yaw),s=Math.sin(yaw)
+ const world=(x,y,z)=>[c*x-s*y,s*x+c*y,z]
+ const right=climb?world(.48,-.661437828,-.57628118):[.53,.84799764,0]
+ const up=climb?world(.76837491,0,.64):[-.169599528,.106,.979795897]
+ const eye=right.map((_,i)=>right[(i+1)%3]*up[(i+2)%3]-right[(i+2)%3]*up[(i+1)%3])
+ const center=climb?a.slice():[(a[0]+b[0])*.5,(a[1]+b[1])*.5+.27,1.04+a[2]*.4]
+ return {center,right,up,eye,scale:climb?302:Math.min(286,590/(Math.hypot(a[0]-b[0],a[1]-b[1])+1.05))}
+}
 // End math
 const viewport=document.createElement('div')
 viewport.style.cssText='overflow:hidden;margin:12px 0;border-radius:14px;outline:1px solid #b28c51'
 fig.before(viewport);viewport.append(fig);fig.style.margin='0'
+viewport.className='court'
+function enterCourt(climb){
+ const lens=courtCamera(location3(climb?route[0]:pos),location3(climb?route[1]:route[0]),climb)
+ model.camera=lens
+ cachedConfig=null
+ viewport.dataset.event=climb?'climb':'strike'
+ viewport.dataset.title=climb?'Royal ascent':'Cobra strike'
+ viewport.dataset.route=(climb?route[0]:pos)+'  →  '+route[1]
+ fig.style.transform='scale(1.42)'
+ bg.clearRect(0,0,W,H)
+ left=W;right=0;topEdge=H;bottom=0
+ rgba.fill(0);depth.fill(Infinity)
+ if(!climb){
+  const snake=snakePose(state.config.snakes.indexOf(route),performance.now())
+  cobra(snake,'body')
+  composite(bg,0,0,W,H)
+ }
+ baseDepth.set(depth)
+}
+function paintCourt(now,pose,actor){
+ const lens=model.camera
+ depth.set(baseDepth);rgba.fill(0)
+ g.clearRect(0,0,W,H)
+ left=W;right=0;topEdge=H;bottom=0
+ if(action==='climb'){
+  const map=pose[5]
+  sample(pose[0],0,split)
+  const pivot=anchor(0,0,0,.9)
+  lens.center=map(...pivot,true)
+  // Hold a little space above the crest during the dismount.
+  lens.center[2]+=.12+.18*ease(limit((u-.80)/.20))
+  for(let j=18;j<model.parts.length;j++){
+   const [v,f,p,o]=model.parts[j]
+   for(let i=0;i<v.length;i+=6){
+    vertex(o,i,...map(v[i],v[i+1],v[i+2]))
+    bounds(o,i)
+   }
+   mesh(o,f,p)
+  }
+  livePath=null
+ }else{
+  livePath=paths[state.config.snakes.indexOf(route)]
+  softPatch(540,765,295,37,0,'#170b04c7')
+ }
+ render(now,...pose,actor)
+}
 let shot=null
 function closeShot(){
  if(!shot)return
+ delete viewport.dataset.event
  model.camera=shot.original
  shot=null
  fig.style.transform=''
@@ -311,6 +370,11 @@ fig.onclick=()=>{
 // warrior poses in memory. A late job cannot stall the foreground.
 function animate(name,duration,lead=0,nextBite=null,poses=new Map()){
  action=name
+ if(shot&&(name==='climb'||name==='strike')){
+  enterCourt(name==='climb')
+  for(const prior of poses.values())recycleActor(prior)
+  poses.clear()
+ }
  return new Promise(resolve=>{
   const start=performance.now()+lead
   const parallel=parallelReady&&actorKey===state&&(name==='swallow'||zoom&&(name==='walk'||name==='strike'))
@@ -324,7 +388,7 @@ function animate(name,duration,lead=0,nextBite=null,poses=new Map()){
    pendingStep=Math.max(pendingStep,Math.min(steps,shown+leadSteps))
    // Use spare worker time during the last step for the coming strike.
    if(pendingStep>steps){
-    if(!nextBite||nextBite.poses.size>=6)return
+    if(shot||!nextBite||nextBite.poses.size>=6)return
     const i=nextBite.poses.size
     const [frame,,offset,angle]=actorPose(start,i/nextBite.steps,bodyPaths,'strike',target,nextBite.route)
     actorJob(frame,offset,angle).then(data=>{

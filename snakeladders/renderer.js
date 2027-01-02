@@ -42,10 +42,13 @@ function shadeFace(v,a,b,c,col){
  const floor=Math.max(0,1-(v[a+5]+v[b+5]+v[c+5])*1.65)
  const ao=1-.29*floor*floor
  const l2=lit*lit,l4=l2*l2,key=.88*lit+.23*l4*l4*l2
- const fill=.43+.21*rim*rim
- const red=col[0]*ao*(fill+key+.21*bounce)
- const green=col[1]*ao*(fill+.93*key+.12*bounce)
- const blue=col[2]*ao*(1.08*fill+.79*key+.065*bounce)
+ // Brass edges catch the high sun. Silks take a softer reflected glow.
+ const metal=col[0]>180&&col[1]>95&&col[2]<col[1]*.81
+ const glint=(metal?78:13)*l4*l4+rim*rim*rim*(metal?64:25)
+ const fill=.47+.22*rim*rim
+ const red=glint+col[0]*ao*(fill+key+.21*bounce)
+ const green=glint*.79+col[1]*ao*(fill+.93*key+.12*bounce)
+ const blue=glint*.41+col[2]*ao*(1.08*fill+.79*key+.065*bounce)
  return 0xff000000|Math.min(255,red)|Math.min(255,green)<<8|Math.min(255,blue)<<16
 }
 // Flat materials are constant per triangle. Shade only if a sample wins depth.
@@ -94,7 +97,17 @@ function skin([v,f,p,o],indices){
  }
 }
 function vertex(o,i,x,y,z){
- const p=model.camera,d=p[13]*y+p[14]*z+p[15]
+ const p=model.camera
+ if(p.eye){
+  const X=x-p.center[0],Y=y-p.center[1],Z=z-p.center[2]
+  const r=p.right,u=p.up,e=p.eye
+  o[i]=540+p.scale*(X*r[0]+Y*r[1]+Z*r[2])
+  o[i+1]=480-p.scale*(X*u[0]+Y*u[1]+Z*u[2])
+  o[i+2]=20-X*e[0]-Y*e[1]-Z*e[2]
+  o[i+3]=x;o[i+4]=y;o[i+5]=z
+  return
+ }
+ const d=p[13]*y+p[14]*z+p[15]
  o[i]=540+540*p[0]*x/d
  o[i+1]=540-540*(p[5]*y+p[6]*z+p[7])/d
  if(zoom){o[i]=o[i]*zoom-focusX*(zoom-1);o[i+1]=o[i+1]*zoom-focusY*(zoom-1)}
@@ -163,7 +176,7 @@ function composite(dest,x,y,w,h){
  dest.shadowColor=fixed?'#200f08cb':'#23121b65'
  dest.shadowOffsetX=fixed?(zoom?-7:-3):-3
  dest.shadowOffsetY=fixed?(zoom?4:2):2
- dest.shadowBlur=fixed?(zoom?12:5):4
+ dest.shadowBlur=model.camera.eye?0:fixed?(zoom?12:5):4
  dest.drawImage(layer,x,y,w,h,x,y,w,h);dest.shadowColor='transparent'
 }
 function beginLayer(){

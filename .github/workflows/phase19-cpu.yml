@@ -1,0 +1,101 @@
+name: Phase 19 CPU endurance
+on:
+  push:
+    branches: [snakeladders-phase-19]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Chromium and FFmpeg
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bench"
+          "$RUNNER_TEMP/bench/bin/pip" install playwright==1.56.0
+          "$RUNNER_TEMP/bench/bin/playwright" install --with-deps --only-shell chromium
+          command -v ffmpeg || sudo apt-get install -y ffmpeg
+      - name: Record menu to victory and time 20 encounters
+        working-directory: snakeladders
+        run: |
+          node engine.test.js
+          node lighting_test.js
+          node warrior_test.js
+          node camera_test.js
+          node contact_test.js
+          "$RUNNER_TEMP/bench/bin/python" pixel_test.py
+          python3 offline.py
+          mkdir -p evidence
+          cp Cobras-Phase19.html evidence/
+          sudo systemd-run --scope -p MemoryMin=2G -p MemoryLow=2G sudo -u "$USER" -H "$RUNNER_TEMP/bench/bin/python" journey.py
+          cat > cpu_check.py <<'PY'
+          from test import launch, page, sync_playwright
+          import csv, json, os, pathlib, subprocess, base64
+          from pathlib import Path
+          
+          out = Path('evidence')
+          out.mkdir(exist_ok=True)
+          cg = Path('/sys/fs/cgroup') / Path('/proc/self/cgroup').read_text().strip().split('::')[-1].lstrip('/')
+          mem = int((cg/'memory.min').read_text())
+          assert mem >= 2**31
+          meta = dict(cpu=len(os.sched_getaffinity(0)), memory_min=mem,
+                      host=Path('/proc/meminfo').read_text().splitlines()[:3],
+                      sha=os.environ.get('GITHUB_SHA'), runner=os.environ.get('RUNNER_NAME'))
+          print(meta, flush=True)
+          (out/'host.json').write_text(json.dumps(meta))
+          def fps(rows):
+              return 1000*(len(rows)-1)/(rows[-1][1]-rows[0][1])
+          with sync_playwright() as p, (out/'runs.csv').open('w') as f:
+              b=launch(p)
+              t=page(b)
+              t.evaluate("()=>$('home').close()")
+              t.on('crash',lambda *_: print('CRASH',flush=True))
+              t.evaluate("""()=>{window.samples=[]; const draw=paint;paint=function(...args){draw(...args);samples.push([action,performance.now(),!!shot,u])}}""")
+              c=b.new_browser_cdp_session()
+              print(b.version, flush=True)
+              w=csv.writer(f)
+              w.writerow(['run','mode','recording','approach','climb','strike','slide','max_ms'])
+              passed=True
+              for i in range(1,21):
+                  mode='Classic' if i%2 else 'Adventure'
+                  record=i>20
+                  t.evaluate('''mode=>{state=Rules.create({mode,difficulty:'Medium',seats:['human','human']});state.players[0].square=54;refresh();Rules.die=()=>1;message.textContent='Ruby approaches the ladder on 55.'}''',mode)
+                  t.wait_for_timeout(500)
+                  rows=[]
+                  for turn in range(1,4 if mode=='Classic' else 2):
+                      t.evaluate("()=>{samples.length=0;document.querySelector('#roll').click()}")
+                      t.wait_for_function('n=>!busy && state.revision===n',arg=turn)
+                      assert t.evaluate('!shot&&!zoom&&!fig.style.transform')
+                      if turn==2: continue
+                      if turn==1 and mode=='Classic': assert t.evaluate('state.players[0].square===83')
+                      rows.extend(t.evaluate('samples'))
+                  assert t.evaluate('state.players[0].square===40')
+                  (out/f'{i}.json').write_text(json.dumps(rows))
+                  rates=[]; gaps=[]
+                  for phase in ['walk','climb','strike','swallow']:
+                      group=[r for r in rows if r[0]==phase and r[3]>0]
+                      assert group and all(r[2]==(phase!='swallow') for r in group)
+                      chunks=[[]]
+                      for r in group:
+                          if chunks[-1] and r[3]<chunks[-1][-1][3]: chunks.append([])
+                          chunks[-1].append(r)
+                      rates.append(min(fps(chunk) for chunk in chunks))
+                      gaps.extend(y[1]-x[1] for chunk in chunks for x,y in zip(chunk,chunk[1:]))
+                  row=[i,mode,record,*[round(v,2) for v in rates],round(max(gaps),2)]
+                  print(row,flush=True);w.writerow(row);f.flush()
+                  passed &= min(rates)>=25 and max(gaps)<=100
+          print('Strict pacing pass',passed)
+          raise SystemExit(0 if passed else 1)
+          PY
+          sudo systemd-run --scope -p MemoryMin=2G -p MemoryLow=2G sudo -u "$USER" -H env GITHUB_SHA="$GITHUB_SHA" RUNNER_NAME="$RUNNER_NAME" "$RUNNER_TEMP/bench/bin/python" cpu_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase19-evidence
+          path: snakeladders/evidence
+          retention-days: 3
+
+
